@@ -75,7 +75,7 @@ export function SubscriptionPanel() {
   }, [user?.id]);
 
   const isActive = sub?.status === "active" && new Date(sub.expires_at) > new Date();
-  const isGold = sub?.tier === "pro" || sub?.tier === "plus";
+  const isGold = ["pro", "plus", "creator", "professional", "business_growth", "business_pro", "csr"].includes(sub?.tier ?? "");
 
   const doCancel = async () => {
     if (!confirm("Cancel your subscription? Your benefits stay active until the current period ends.")) return;
