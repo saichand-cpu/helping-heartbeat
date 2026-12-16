@@ -60,17 +60,11 @@ export const Route = createFileRoute("/api/register-push-token")({
           return Response.json({ error: "A valid FCM token is required." }, { status: 400 });
         }
 
-        const { error } = await client.from("mobile_push_tokens").upsert(
-          {
-            user_id: data.user.id,
-            token,
-            platform,
-            app_version: body.appVersion?.trim().slice(0, 40) || null,
-            last_seen_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: "token" },
-        );
+        const { error } = await client.rpc("register_mobile_push_token", {
+          _token: token,
+          _platform: platform,
+          _app_version: body.appVersion?.trim().slice(0, 40) || null,
+        });
 
         if (error) {
           console.error("[register-push-token] upsert failed", error);
