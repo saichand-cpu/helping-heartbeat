@@ -157,7 +157,7 @@ function AuthedLayout() {
             <Logo />
             <div className="flex items-center gap-1">
               <NotificationBell />
-              <Link to="/requests/new"><Button size="sm" className="h-9 rounded-xl"><Plus className="h-4 w-4 mr-1" /> Ask</Button></Link>
+              <Link to="/requests/new"><Button size="sm" className="h-9 rounded-xl"><Plus className="h-4 w-4 mr-1" /> {humanLinkLabel("Ask", language)}</Button></Link>
             </div>
           </div>
           <main className="min-h-[80vh] min-w-0 mt-3 lg:mt-0">
@@ -174,7 +174,7 @@ function AuthedLayout() {
                 activeProps={{ className: "text-primary bg-primary/10" }}
                 inactiveProps={{ className: "text-muted-foreground" }}
                 className="flex flex-col items-center justify-center gap-0.5 py-2 rounded-xl text-[10px] font-medium transition-colors min-w-0">
-                <n.icon className="h-5 w-5" /><span className="truncate max-w-full">{n.label}</span>
+                <n.icon className="h-5 w-5" /><span className="truncate max-w-full">{humanLinkLabel(n.label, language)}</span>
               </Link>
             ))}
             <DropdownMenu>
@@ -184,8 +184,8 @@ function AuthedLayout() {
               <DropdownMenuContent align="end" side="top" className="mb-2 w-60 rounded-2xl">
                 <DropdownMenuLabel className="text-xs">{humanLinkLabel("More from HumanLink", language)}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {communityNav.map((n) => <DropdownMenuItem key={n.to} asChild><Link to={n.to} className="cursor-pointer"><n.icon className="h-4 w-4 mr-2" />{n.label}</Link></DropdownMenuItem>)}
-                {isAdmin && <><DropdownMenuSeparator /><DropdownMenuItem asChild><Link to="/admin-metrics"><BarChart3 className="h-4 w-4 mr-2" /> Platform metrics</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/admin"><Shield className="h-4 w-4 mr-2" /> Admin console</Link></DropdownMenuItem></>}
+                {communityNav.map((n) => <DropdownMenuItem key={n.to} asChild><Link to={n.to} className="cursor-pointer"><n.icon className="h-4 w-4 mr-2" />{humanLinkLabel(n.label, language)}</Link></DropdownMenuItem>)}
+                {isAdmin && <><DropdownMenuSeparator /><DropdownMenuItem asChild><Link to="/admin-metrics"><BarChart3 className="h-4 w-4 mr-2" /> {humanLinkLabel("Platform metrics", language)}</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/admin"><Shield className="h-4 w-4 mr-2" /> {humanLinkLabel("Admin console", language)}</Link></DropdownMenuItem></>}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={toggle}>{theme === "dark" ? <Sun className="h-4 w-4 mr-2" /> : <Moon className="h-4 w-4 mr-2" />}{humanLinkLabel("Appearance", language)}</DropdownMenuItem>
                 <DropdownMenuItem onClick={signOut} className="text-destructive focus:text-destructive"><LogOut className="h-4 w-4 mr-2" />{humanLinkLabel("Sign out", language)}</DropdownMenuItem>
