@@ -49,11 +49,15 @@ function CreatePostPage() {
   useEffect(() => {
     if (!user) return;
     supabase
-      .from("profiles")
-      .select("premium_tier")
-      .eq("id", user.id)
+      .from("subscriptions")
+      .select("tier, expires_at")
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .gt("expires_at", new Date().toISOString())
+      .order("expires_at", { ascending: false })
+      .limit(1)
       .maybeSingle()
-      .then(({ data }) => setPremiumTier(data?.premium_tier ?? null))
+      .then(({ data }) => setPremiumTier(data?.tier ?? null))
       .finally(() => setLoadingPlan(false));
   }, [user]);
 
@@ -117,7 +121,7 @@ function CreatePostPage() {
         post_type: "normal",
         visibility: "public",
         hashtags: tags.length ? tags : [sector],
-        is_announcement: isPaid,
+        is_announcement: sector === "announcement",
       });
       if (error) throw error;
       toast.success("Published successfully on HumanLink.");
@@ -169,7 +173,7 @@ function CreatePostPage() {
                           <div className="text-xs text-muted-foreground">{item.description}</div>
                         </div>
                       </div>
-                      {item.paid && <div className="mt-3 text-[11px] font-medium text-primary">Professional posting · ₹599/mo</div>}
+                      {item.paid && <div className="mt-3 text-[11px] font-medium text-primary">Included with eligible Creator, Professional or Business plans</div>}
                     </button>
                   );
                 })}
