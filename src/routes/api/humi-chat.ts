@@ -49,8 +49,22 @@ function contentForMessage(m: IncomingMessage) {
   for (const a of m.attachments ?? []) {
     if (a.mime.startsWith("image/")) {
       parts.push({ type: "image_url", image_url: { url: a.dataUrl } });
+    } else if (a.mime === "application/pdf") {
+      parts.push({ type: "file", file: { filename: a.name, file_data: a.dataUrl } });
+    } else if (a.mime.startsWith("text/") || a.mime === "application/json") {
+      const comma = a.dataUrl.indexOf(",");
+      const encoded = comma >= 0 ? a.dataUrl.slice(comma + 1) : "";
+      let extracted = "";
+      try {
+        extracted = a.dataUrl.slice(0, comma).includes(";base64")
+          ? Buffer.from(encoded, "base64").toString("utf8")
+          : decodeURIComponent(encoded);
+      } catch {
+        extracted = "";
+      }
+      parts.push({ type: "text", text: `[Attached text file: ${a.name}]\\n${extracted.slice(0, 80_000)}` });
     } else {
-      parts.push({ type: "text", text: `[Attached file: ${a.name} (${a.mime})]` });
+      parts.push({ type: "text", text: `[Attached file: ${a.name} (${a.mime}) — this format is not readable by HUMI yet]` });
     }
   }
   return parts.length === 1 && parts[0]?.type === "text"
