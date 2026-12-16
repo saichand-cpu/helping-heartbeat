@@ -388,11 +388,13 @@ export const cancelRazorpaySubscription = createServerFn({ method: "POST" })
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
     if (!keyId || !keySecret) throw new Error("Razorpay is not configured");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: sub } = await supabaseAdmin.from("subscriptions")
-      .select("id, user_id, status")
+    const { data: sub, error: subError } = await supabaseAdmin.from("subscriptions")
+      .select("id, user_id, status, cancel_at_period_end")
       .eq("razorpay_subscription_id", data.razorpay_subscription_id)
       .maybeSingle();
+    if (subError) throw new Error("Could not load subscription");
     if (!sub || sub.user_id !== context.userId) throw new Error("Subscription not found");
+    if (sub.status === "cancelled" || sub.cancel_at_period_end) return { ok: true, already: true };
 
     await razorpayRequest(`subscriptions/${data.razorpay_subscription_id}/cancel`, "POST", keyId, keySecret, {
       cancel_at_cycle_end: data.cancel_at_period_end ? 1 : 0,
@@ -401,16 +403,27 @@ export const cancelRazorpaySubscription = createServerFn({ method: "POST" })
     if (data.cancel_at_period_end) {
       // Keep benefits active until the paid period ends. Razorpay's webhook
       // will mark the subscription cancelled/expired and remove the tier.
-      await supabaseAdmin.from("subscriptions").update({
+      const { error: updateError } = await supabaseAdmin.from("subscriptions").update({
         cancel_at_period_end: true,
       }).eq("id", sub.id);
+      if (updateError) throw new Error("Razorpay accepted cancellation, but HumanLink could not save the cancellation status");
     } else {
-      await supabaseAdmin.from("subscriptions").update({
+      const { error: updateError } = await supabaseAdmin.from("subscriptions").update({
         status: "cancelled",
         cancelled_at: new Date().toISOString(),
         cancel_at_period_end: false,
       }).eq("id", sub.id);
-      await supabaseAdmin.from("profiles").update({ premium_tier: "free" }).eq("id", context.userId);
+      if (updateError) throw new Error("Razorpay cancelled the subscription, but HumanLink could not update its record");
+      const { data: otherActive, error: activeError } = await supabaseAdmin.from("subscriptions")
+        .select("tier")
+        .eq("user_id", context.userId)
+        .eq("status", "active")
+        .gt("expires_at", new Date().toISOString())
+        .order("expires_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (activeError) throw new Error("Subscription cancelled; premium access status needs reconciliation");
+      await supabaseAdmin.from("profiles").update({ premium_tier: otherActive?.tier ?? "free" }).eq("id", context.userId);
     }
     return { ok: true };
   });
