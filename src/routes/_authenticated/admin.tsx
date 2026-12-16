@@ -13,7 +13,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Shield, Users, HeartHandshake, CreditCard, Banknote, Plus, Trash2, Save, Lock, Megaphone,
-  Eye, MousePointerClick, TrendingUp, Flag, Ban, ShieldOff,
+  Eye, MousePointerClick, TrendingUp, Flag, Ban, ShieldOff, BadgeCheck,
 } from "lucide-react";
 
 
@@ -100,6 +100,7 @@ function AdminDashboard() {
           <TabsTrigger value="ads"><Megaphone className="h-4 w-4 mr-1" /> Ads</TabsTrigger>
           <TabsTrigger value="payment"><Banknote className="h-4 w-4 mr-1" /> Payment</TabsTrigger>
           <TabsTrigger value="reports"><Flag className="h-4 w-4 mr-1" /> Reports</TabsTrigger>
+          <TabsTrigger value="verification"><BadgeCheck className="h-4 w-4 mr-1" /> Verification</TabsTrigger>
         </TabsList>
         <TabsContent value="users"><UsersPanel /></TabsContent>
         <TabsContent value="requests"><RequestsPanel /></TabsContent>
@@ -108,6 +109,7 @@ function AdminDashboard() {
         <TabsContent value="ads"><AdsPanel /></TabsContent>
         <TabsContent value="payment"><PaymentPanel /></TabsContent>
         <TabsContent value="reports"><ReportsPanel /></TabsContent>
+        <TabsContent value="verification"><VerificationPanel /></TabsContent>
       </Tabs>
     </div>
   );
@@ -732,10 +734,132 @@ function ReportsPanel() {
   );
 }
 
+type VerificationRow = {
+  id: string;
+  user_id: string;
+  kind: string;
+  status: string;
+  organization_name: string | null;
+  registration_number: string | null;
+  website_url: string | null;
+  contact_name: string | null;
+  contact_phone: string | null;
+  country: string | null;
+  document_url: string | null;
+  notes: string | null;
+  admin_notes: string | null;
+  created_at: string;
+  owner_name?: string;
+};
+
+function VerificationPanel() {
+  const [rows, setRows] = useState<VerificationRow[]>([]);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<"pending" | "all">("pending");
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const load = async () => {
+    setLoading(true);
+    let query = supabase.from("verification_requests").select("*")
+      .order("created_at", { ascending: false }).limit(200);
+    if (filter === "pending") query = query.eq("status", "pending");
+    const { data, error } = await query;
+    if (error) {
+      toast.error("Could not load verification requests: " + error.message);
+      setRows([]);
+      setLoading(false);
+      return;
+    }
+    const list = (data ?? []) as VerificationRow[];
+    const ids = [...new Set(list.map((r) => r.user_id))];
+    if (ids.length) {
+      const { data: profiles } = await supabase.from("profiles")
+        .select("id, full_name").in("id", ids);
+      const names = new Map((profiles ?? []).map((p) => [p.id, p.full_name ?? "HumanLink member"]));
+      list.forEach((r) => { r.owner_name = names.get(r.user_id) ?? "HumanLink member"; });
+    }
+    setRows(list);
+    setLoading(false);
+  };
+
+  useEffect(() => { void load(); }, [filter]);
+
+  const review = async (row: VerificationRow, decision: "approved" | "rejected") => {
+    setBusyId(row.id);
+    const { error } = await supabase.rpc("review_organization_verification", {
+      _request_id: row.id,
+      _decision: decision,
+      _admin_notes: notes[row.id] ?? row.admin_notes ?? "",
+    });
+    setBusyId(null);
+    if (error) return toast.error(error.message);
+    toast.success(decision === "approved" ? "Organization verified" : "Verification rejected");
+    void load();
+  };
+
+  const openDocument = async (path: string) => {
+    const { data, error } = await supabase.storage
+      .from("verification-documents").createSignedUrl(path, 600);
+    if (error || !data?.signedUrl) return toast.error("Could not open verification document");
+    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+  };
+
+  return (
+    <div className="rounded-3xl bg-card border border-border p-5 shadow-soft space-y-4">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h3 className="font-semibold flex items-center gap-2"><BadgeCheck className="h-4 w-4" /> NGO & Business Verification</h3>
+          <p className="text-xs text-muted-foreground mt-1">Review submitted organization details and registration evidence before awarding verified status.</p>
+        </div>
+        <div className="flex gap-2">
+          <Button size="sm" variant={filter === "pending" ? "default" : "outline"} onClick={() => setFilter("pending")}>Pending</Button>
+          <Button size="sm" variant={filter === "all" ? "default" : "outline"} onClick={() => setFilter("all")}>All</Button>
+          <Button size="sm" variant="ghost" onClick={() => void load()}>Refresh</Button>
+        </div>
+      </div>
+      {loading ? <Skeleton className="h-24 w-full" /> : rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground text-center py-8">No verification requests in this view.</p>
+      ) : (
+        <div className="space-y-3">
+          {rows.map((row) => (
+            <div key={row.id} className="rounded-2xl border border-border p-4 space-y-3">
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div>
+                  <div className="font-semibold">{row.organization_name || row.owner_name}</div>
+                  <div className="text-xs text-muted-foreground">{row.kind.toUpperCase()} · Submitted {new Date(row.created_at).toLocaleString()}</div>
+                  <div className="text-xs text-muted-foreground mt-1">Account: {row.owner_name} · {row.country || "Country not supplied"}</div>
+                </div>
+                <Badge variant={row.status === "approved" ? "default" : row.status === "rejected" ? "destructive" : "outline"}>{row.status}</Badge>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-2 text-sm">
+                <div><span className="text-muted-foreground">Registration:</span> {row.registration_number || "Not supplied"}</div>
+                <div><span className="text-muted-foreground">Contact:</span> {row.contact_name || "Not supplied"}{row.contact_phone ? " · " + row.contact_phone : ""}</div>
+                <div className="min-w-0 break-all"><span className="text-muted-foreground">Website:</span> {row.website_url || "Not supplied"}</div>
+                <div><span className="text-muted-foreground">Document:</span> {row.document_url ? <button className="text-primary underline" onClick={() => void openDocument(row.document_url!)}>View private document</button> : "Not supplied"}</div>
+              </div>
+              {row.notes && <p className="text-sm whitespace-pre-wrap rounded-xl bg-muted/50 p-3">{row.notes}</p>}
+              {row.status === "pending" ? (
+                <div className="space-y-2">
+                  <Textarea rows={2} placeholder="Internal review notes (optional)" value={notes[row.id] ?? row.admin_notes ?? ""} onChange={(e) => setNotes((old) => ({ ...old, [row.id]: e.target.value }))} />
+                  <div className="flex gap-2 flex-wrap">
+                    <Button size="sm" disabled={busyId === row.id} onClick={() => void review(row, "approved")}>Approve & verify</Button>
+                    <Button size="sm" variant="destructive" disabled={busyId === row.id} onClick={() => void review(row, "rejected")}>Reject</Button>
+                  </div>
+                </div>
+              ) : row.admin_notes ? <p className="text-xs text-muted-foreground">Review note: {row.admin_notes}</p> : null}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 type PaymentRow = {
   id: string;
   user_id: string;
-  razorpay_order_id: string;
+  razorpay_order_id: string | null;
   razorpay_payment_id: string | null;
   amount: number;
   currency: string;
@@ -792,7 +916,7 @@ function RevenuePanel() {
     if (!q.trim()) return true;
     const query = q.toLowerCase();
     return (
-      p.razorpay_order_id.toLowerCase().includes(query) ||
+      (p.razorpay_order_id ?? "").toLowerCase().includes(query) ||
       (p.razorpay_payment_id ?? "").toLowerCase().includes(query) ||
       p.plan_name.toLowerCase().includes(query) ||
       (profiles[p.user_id]?.full_name ?? "").toLowerCase().includes(query)
@@ -807,7 +931,7 @@ function RevenuePanel() {
       p.plan_name,
       (p.amount / 100).toFixed(2),
       p.status,
-      p.razorpay_order_id,
+      p.razorpay_order_id ?? "",
       p.razorpay_payment_id ?? "",
     ]);
     const csv = [header, ...rows]
@@ -903,7 +1027,7 @@ function RevenuePanel() {
                     </span>
                   </td>
                   <td className="p-3 text-xs font-mono text-muted-foreground">
-                    {p.razorpay_payment_id ?? p.razorpay_order_id}
+                    {p.razorpay_payment_id ?? p.razorpay_order_id ?? "Recurring charge"}
                   </td>
                 </tr>
               ))
