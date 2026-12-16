@@ -1,0 +1,42 @@
+name: HumanLink production smoke test
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  public-routes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check production routes and auth guard
+        env:
+          BASE_URL: https://www.humanlink.in
+        run: |
+          node --input-type=module <<'NODE'
+          const base = process.env.BASE_URL;
+          const routes = ["/", "/pricing", "/about", "/auth"];
+          for (const route of routes) {
+            const response = await fetch(new URL(route, base), { redirect: "follow" });
+            if (!response.ok) throw new Error(`${route} returned HTTP ${response.status}`);
+            const body = await response.text();
+            if (!body.toLowerCase().includes("humanlink")) {
+              throw new Error(`${route} did not contain the HumanLink page marker`);
+            }
+            console.log(`OK ${route} HTTP ${response.status}`);
+          }
+
+          const humi = await fetch(new URL("/api/humi-chat", base), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ messages: [{ role: "user", content: "hello" }] }),
+          });
+          if (humi.status !== 401) {
+            throw new Error(`HUMI unauthenticated request should be 401, got ${humi.status}`);
+          }
+          console.log("OK HUMI endpoint rejects unauthenticated requests");
+          NODE

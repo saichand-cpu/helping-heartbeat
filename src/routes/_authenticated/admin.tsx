@@ -13,7 +13,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Shield, Users, HeartHandshake, CreditCard, Banknote, Plus, Trash2, Save, Lock, Megaphone,
-  Eye, MousePointerClick, TrendingUp, Flag, Ban, ShieldOff,
+  Eye, MousePointerClick, TrendingUp, Flag, Ban, ShieldOff, BadgeCheck,
 } from "lucide-react";
 
 
@@ -100,6 +100,7 @@ function AdminDashboard() {
           <TabsTrigger value="ads"><Megaphone className="h-4 w-4 mr-1" /> Ads</TabsTrigger>
           <TabsTrigger value="payment"><Banknote className="h-4 w-4 mr-1" /> Payment</TabsTrigger>
           <TabsTrigger value="reports"><Flag className="h-4 w-4 mr-1" /> Reports</TabsTrigger>
+          <TabsTrigger value="verification"><BadgeCheck className="h-4 w-4 mr-1" /> Verification</TabsTrigger>
         </TabsList>
         <TabsContent value="users"><UsersPanel /></TabsContent>
         <TabsContent value="requests"><RequestsPanel /></TabsContent>
@@ -108,6 +109,7 @@ function AdminDashboard() {
         <TabsContent value="ads"><AdsPanel /></TabsContent>
         <TabsContent value="payment"><PaymentPanel /></TabsContent>
         <TabsContent value="reports"><ReportsPanel /></TabsContent>
+        <TabsContent value="verification"><VerificationPanel /></TabsContent>
       </Tabs>
     </div>
   );
@@ -619,7 +621,7 @@ function ReportsPanel() {
       .select("id, reporter_id, reported_user_id, reason, description, status, created_at")
       .order("created_at", { ascending: false })
       .limit(200);
-    if (filter === "pending") q = q.eq("status", "pending");
+    if (filter === "pending") q = q.in("status", ["pending", "open"]);
     const { data } = await q;
     const list = (data ?? []) as ReportRow[];
     const ids = Array.from(new Set(list.flatMap((r) => [r.reporter_id, r.reported_user_id])));
@@ -652,16 +654,15 @@ function ReportsPanel() {
     load();
   };
 
-  const setSuspended = async (userId: string, suspended: boolean) => {
-    const { error } = await supabase
-      .from("profiles")
-      .update({
-        suspended,
-        suspended_at: suspended ? new Date().toISOString() : null,
-      })
-      .eq("id", userId);
+  const setSuspended = async (userId: string, suspended: boolean, reportId: string, reason: string) => {
+    const { error } = await supabase.rpc("moderate_reported_user", {
+      _target_user_id: userId,
+      _report_id: reportId,
+      _suspend: suspended,
+      _reason: reason,
+    });
     if (error) return toast.error(error.message);
-    toast.success(suspended ? "User suspended" : "User restored");
+    toast.success(suspended ? "User suspended and action audited" : "User restored and action audited");
     load();
   };
 
@@ -715,11 +716,11 @@ function ReportsPanel() {
                   </>
                 )}
                 {r.reported?.suspended ? (
-                  <Button size="sm" variant="outline" onClick={() => setSuspended(r.reported_user_id, false)}>
+                  <Button size="sm" variant="outline" onClick={() => setSuspended(r.reported_user_id, false, r.id, r.reason)}>
                     <ShieldOff className="h-3 w-3 mr-1" /> Restore user
                   </Button>
                 ) : (
-                  <Button size="sm" variant="destructive" onClick={() => setSuspended(r.reported_user_id, true)}>
+                  <Button size="sm" variant="destructive" onClick={() => setSuspended(r.reported_user_id, true, r.id, r.reason)}>
                     <Ban className="h-3 w-3 mr-1" /> Suspend user
                   </Button>
                 )}
@@ -732,10 +733,132 @@ function ReportsPanel() {
   );
 }
 
+type VerificationRow = {
+  id: string;
+  user_id: string;
+  kind: string;
+  status: string;
+  organization_name: string | null;
+  registration_number: string | null;
+  website_url: string | null;
+  contact_name: string | null;
+  contact_phone: string | null;
+  country: string | null;
+  document_url: string | null;
+  notes: string | null;
+  admin_notes: string | null;
+  created_at: string;
+  owner_name?: string;
+};
+
+function VerificationPanel() {
+  const [rows, setRows] = useState<VerificationRow[]>([]);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<"pending" | "all">("pending");
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const load = async () => {
+    setLoading(true);
+    let query = supabase.from("verification_requests").select("*")
+      .order("created_at", { ascending: false }).limit(200);
+    if (filter === "pending") query = query.eq("status", "pending");
+    const { data, error } = await query;
+    if (error) {
+      toast.error("Could not load verification requests: " + error.message);
+      setRows([]);
+      setLoading(false);
+      return;
+    }
+    const list = (data ?? []) as VerificationRow[];
+    const ids = [...new Set(list.map((r) => r.user_id))];
+    if (ids.length) {
+      const { data: profiles } = await supabase.from("profiles")
+        .select("id, full_name").in("id", ids);
+      const names = new Map((profiles ?? []).map((p) => [p.id, p.full_name ?? "HumanLink member"]));
+      list.forEach((r) => { r.owner_name = names.get(r.user_id) ?? "HumanLink member"; });
+    }
+    setRows(list);
+    setLoading(false);
+  };
+
+  useEffect(() => { void load(); }, [filter]);
+
+  const review = async (row: VerificationRow, decision: "approved" | "rejected") => {
+    setBusyId(row.id);
+    const { error } = await supabase.rpc("review_organization_verification", {
+      _request_id: row.id,
+      _decision: decision,
+      _admin_notes: notes[row.id] ?? row.admin_notes ?? "",
+    });
+    setBusyId(null);
+    if (error) return toast.error(error.message);
+    toast.success(decision === "approved" ? "Organization verified" : "Verification rejected");
+    void load();
+  };
+
+  const openDocument = async (path: string) => {
+    const { data, error } = await supabase.storage
+      .from("verification-documents").createSignedUrl(path, 600);
+    if (error || !data?.signedUrl) return toast.error("Could not open verification document");
+    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+  };
+
+  return (
+    <div className="rounded-3xl bg-card border border-border p-5 shadow-soft space-y-4">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h3 className="font-semibold flex items-center gap-2"><BadgeCheck className="h-4 w-4" /> NGO & Business Verification</h3>
+          <p className="text-xs text-muted-foreground mt-1">Review submitted organization details and registration evidence before awarding verified status.</p>
+        </div>
+        <div className="flex gap-2">
+          <Button size="sm" variant={filter === "pending" ? "default" : "outline"} onClick={() => setFilter("pending")}>Pending</Button>
+          <Button size="sm" variant={filter === "all" ? "default" : "outline"} onClick={() => setFilter("all")}>All</Button>
+          <Button size="sm" variant="ghost" onClick={() => void load()}>Refresh</Button>
+        </div>
+      </div>
+      {loading ? <Skeleton className="h-24 w-full" /> : rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground text-center py-8">No verification requests in this view.</p>
+      ) : (
+        <div className="space-y-3">
+          {rows.map((row) => (
+            <div key={row.id} className="rounded-2xl border border-border p-4 space-y-3">
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div>
+                  <div className="font-semibold">{row.organization_name || row.owner_name}</div>
+                  <div className="text-xs text-muted-foreground">{row.kind.toUpperCase()} · Submitted {new Date(row.created_at).toLocaleString()}</div>
+                  <div className="text-xs text-muted-foreground mt-1">Account: {row.owner_name} · {row.country || "Country not supplied"}</div>
+                </div>
+                <Badge variant={row.status === "approved" ? "default" : row.status === "rejected" ? "destructive" : "outline"}>{row.status}</Badge>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-2 text-sm">
+                <div><span className="text-muted-foreground">Registration:</span> {row.registration_number || "Not supplied"}</div>
+                <div><span className="text-muted-foreground">Contact:</span> {row.contact_name || "Not supplied"}{row.contact_phone ? " · " + row.contact_phone : ""}</div>
+                <div className="min-w-0 break-all"><span className="text-muted-foreground">Website:</span> {row.website_url || "Not supplied"}</div>
+                <div><span className="text-muted-foreground">Document:</span> {row.document_url ? <button className="text-primary underline" onClick={() => void openDocument(row.document_url!)}>View private document</button> : "Not supplied"}</div>
+              </div>
+              {row.notes && <p className="text-sm whitespace-pre-wrap rounded-xl bg-muted/50 p-3">{row.notes}</p>}
+              {row.status === "pending" ? (
+                <div className="space-y-2">
+                  <Textarea rows={2} placeholder="Internal review notes (optional)" value={notes[row.id] ?? row.admin_notes ?? ""} onChange={(e) => setNotes((old) => ({ ...old, [row.id]: e.target.value }))} />
+                  <div className="flex gap-2 flex-wrap">
+                    <Button size="sm" disabled={busyId === row.id} onClick={() => void review(row, "approved")}>Approve & verify</Button>
+                    <Button size="sm" variant="destructive" disabled={busyId === row.id} onClick={() => void review(row, "rejected")}>Reject</Button>
+                  </div>
+                </div>
+              ) : row.admin_notes ? <p className="text-xs text-muted-foreground">Review note: {row.admin_notes}</p> : null}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 type PaymentRow = {
   id: string;
   user_id: string;
-  razorpay_order_id: string;
+  razorpay_order_id: string | null;
   razorpay_payment_id: string | null;
   amount: number;
   currency: string;
@@ -746,6 +869,7 @@ type PaymentRow = {
 
 function RevenuePanel() {
   const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const [subscriptions, setSubscriptions] = useState<{ user_id: string; tier: string; status: string; expires_at: string }[]>([]);
   const [profiles, setProfiles] = useState<Record<string, { full_name: string; avatar_url: string | null }>>({});
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "paid" | "created" | "failed" | "cancelled">("all");
@@ -753,13 +877,19 @@ function RevenuePanel() {
 
   const load = async () => {
     setLoading(true);
-    const { data } = await supabase
-      .from("payments")
-      .select("id, user_id, razorpay_order_id, razorpay_payment_id, amount, currency, status, plan_name, created_at")
-      .order("created_at", { ascending: false })
-      .limit(500);
-    const rows = (data ?? []) as PaymentRow[];
+    const [paymentResult, subscriptionResult] = await Promise.all([
+      supabase.from("payments")
+        .select("id, user_id, razorpay_order_id, razorpay_payment_id, amount, currency, status, plan_name, created_at")
+        .order("created_at", { ascending: false }).limit(500),
+      supabase.from("subscriptions")
+        .select("user_id, tier, status, expires_at")
+        .order("expires_at", { ascending: false }).limit(1000),
+    ]);
+    if (paymentResult.error) toast.error("Could not load payments: " + paymentResult.error.message);
+    if (subscriptionResult.error) toast.error("Could not load subscriptions: " + subscriptionResult.error.message);
+    const rows = (paymentResult.data ?? []) as PaymentRow[];
     setPayments(rows);
+    setSubscriptions(subscriptionResult.data ?? []);
     const ids = Array.from(new Set(rows.map((r) => r.user_id)));
     if (ids.length) {
       const { data: profs } = await supabase.from("profiles").select("id, full_name, avatar_url").in("id", ids);
@@ -782,9 +912,11 @@ function RevenuePanel() {
   const monthlyPaid = paid.filter((p) => new Date(p.created_at) >= monthStart);
   const totalRevenue = paid.reduce((s, p) => s + p.amount, 0) / 100;
   const monthlyRevenue = monthlyPaid.reduce((s, p) => s + p.amount, 0) / 100;
-  const proSubs = new Set(paid.filter((p) => /pro/i.test(p.plan_name)).map((p) => p.user_id)).size;
-  const ngoSubs = new Set(paid.filter((p) => /ngo/i.test(p.plan_name)).map((p) => p.user_id)).size;
-  const totalSubs = proSubs + ngoSubs;
+  const activeSubscriptions = subscriptions.filter((s) => s.status === "active" && new Date(s.expires_at).getTime() > now.getTime());
+  const totalSubs = activeSubscriptions.length;
+  const activeUsers = new Set(activeSubscriptions.map((s) => s.user_id)).size;
+  const proSubs = new Set(activeSubscriptions.filter((s) => ["pro", "business_pro", "business_growth"].includes(s.tier)).map((s) => s.user_id)).size;
+  const ngoSubs = new Set(activeSubscriptions.filter((s) => s.tier === "ngo").map((s) => s.user_id)).size;
   const failedCount = payments.filter((p) => p.status === "failed").length;
 
   const filtered = payments.filter((p) => {
@@ -792,7 +924,7 @@ function RevenuePanel() {
     if (!q.trim()) return true;
     const query = q.toLowerCase();
     return (
-      p.razorpay_order_id.toLowerCase().includes(query) ||
+      (p.razorpay_order_id ?? "").toLowerCase().includes(query) ||
       (p.razorpay_payment_id ?? "").toLowerCase().includes(query) ||
       p.plan_name.toLowerCase().includes(query) ||
       (profiles[p.user_id]?.full_name ?? "").toLowerCase().includes(query)
@@ -807,7 +939,7 @@ function RevenuePanel() {
       p.plan_name,
       (p.amount / 100).toFixed(2),
       p.status,
-      p.razorpay_order_id,
+      p.razorpay_order_id ?? "",
       p.razorpay_payment_id ?? "",
     ]);
     const csv = [header, ...rows]
@@ -825,15 +957,16 @@ function RevenuePanel() {
   const stats = [
     { label: "Total Revenue", value: `₹${totalRevenue.toLocaleString("en-IN")}`, tone: "from-emerald-400 to-teal-500" },
     { label: "This Month", value: `₹${monthlyRevenue.toLocaleString("en-IN")}`, tone: "from-blue-400 to-indigo-500" },
-    { label: "Total Subscribers", value: totalSubs, tone: "from-violet-400 to-fuchsia-500" },
-    { label: "Pro Subscribers", value: proSubs, tone: "from-amber-400 to-orange-500" },
-    { label: "NGO Subscribers", value: ngoSubs, tone: "from-emerald-400 to-green-500" },
+    { label: "Active Subscriptions", value: totalSubs, tone: "from-violet-400 to-fuchsia-500" },
+    { label: "Active Premium Users", value: activeUsers, tone: "from-blue-400 to-indigo-500" },
+    { label: "Pro / Business Pro", value: proSubs, tone: "from-amber-400 to-orange-500" },
+    { label: "NGO Partners", value: ngoSubs, tone: "from-emerald-400 to-green-500" },
     { label: "Failed Payments", value: failedCount, tone: "from-rose-400 to-red-500" },
   ];
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
         {stats.map((s) => (
           <div key={s.label} className="relative rounded-2xl border border-border bg-card p-4 overflow-hidden">
             <div className={`absolute -top-6 -right-6 h-16 w-16 rounded-full bg-gradient-to-br ${s.tone} opacity-20 blur-2xl`} />
@@ -903,7 +1036,7 @@ function RevenuePanel() {
                     </span>
                   </td>
                   <td className="p-3 text-xs font-mono text-muted-foreground">
-                    {p.razorpay_payment_id ?? p.razorpay_order_id}
+                    {p.razorpay_payment_id ?? p.razorpay_order_id ?? "Recurring charge"}
                   </td>
                 </tr>
               ))

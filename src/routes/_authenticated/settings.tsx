@@ -26,6 +26,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { uploadFeedMedia } from "@/lib/upload";
+import { unregisterMobilePushNotifications } from "@/lib/mobile-push";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
@@ -374,6 +375,7 @@ function SecuritySection() {
   const deactivate = async () => {
     if (!user) return;
     await supabase.from("profiles").update({ deactivated_at: new Date().toISOString() }).eq("id", user.id);
+    await unregisterMobilePushNotifications();
     await supabase.auth.signOut();
     navigate({ to: "/auth" });
   };
@@ -388,6 +390,7 @@ function SecuritySection() {
       suspended_at: new Date().toISOString(),
     }).eq("id", user.id);
     if (error) return toast.error(error.message);
+    await unregisterMobilePushNotifications();
     await supabase.auth.signOut();
     toast.success("Account scheduled for deletion");
     navigate({ to: "/" });
@@ -819,61 +822,44 @@ function SubscriptionSection() {
 function VerificationSection() {
   const { user } = useAuth();
   const [requests, setRequests] = useState<{ id: string; kind: string; status: string; created_at: string }[]>([]);
-  const [kind, setKind] = useState<"ngo" | "business" | "identity">("identity");
-  const [notes, setNotes] = useState("");
-  const [saving, setSaving] = useState(false);
 
-  const load = async () => {
-    if (!user) return;
-    const { data } = await supabase.from("verification_requests").select("id, kind, status, created_at").eq("user_id", user.id).order("created_at", { ascending: false });
-    setRequests((data ?? []) as { id: string; kind: string; status: string; created_at: string }[]);
-  };
-  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [user]);
-
-  const submit = async () => {
-    if (!user) return;
-    setSaving(true);
-    const { error } = await supabase.from("verification_requests").insert({ user_id: user.id, kind, notes: notes.trim() || null });
-    setSaving(false);
-    if (error) return toast.error(error.message);
-    setNotes("");
-    toast.success("Verification request submitted");
-    load();
-  };
+  useEffect(() => {
+    let active = true;
+    if (user) {
+      void supabase.from("verification_requests")
+        .select("id, kind, status, created_at")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .then(({ data }) => {
+          if (active) setRequests((data ?? []) as { id: string; kind: string; status: string; created_at: string }[]);
+        });
+    }
+    return () => { active = false; };
+  }, [user]);
 
   const emailVerified = Boolean(user?.email_confirmed_at);
 
   return (
     <div>
-      <SectionHeader title="Verification & trust" description="Build trust gradually. Basic participation requires a verified email; stronger verification is available for higher-risk activities." />
+      <SectionHeader title="Verification & trust" description="Verified organizations build trust by providing registration evidence. Every submission is reviewed before a badge is granted." />
       <div className="rounded-2xl border p-4 space-y-4">
         <div className="rounded-xl bg-muted/50 p-4 text-sm">
           <div className="font-semibold flex items-center gap-2"><BadgeCheck className="h-4 w-4 text-primary" /> Trust status</div>
           <div className="mt-2 grid gap-2 sm:grid-cols-3">
             <div><span className="text-muted-foreground">Email</span><div className="font-medium">{emailVerified ? "Verified" : "Not verified"}</div></div>
-            <div><span className="text-muted-foreground">Identity</span><div className="font-medium">Optional</div></div>
-            <div><span className="text-muted-foreground">Organization</span><div className="font-medium">Review required</div></div>
+            <div><span className="text-muted-foreground">Identity</span><div className="font-medium">Optional / not yet submitted</div></div>
+            <div><span className="text-muted-foreground">Organization</span><div className="font-medium">Evidence review required</div></div>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">HumanLink will never display a “100% safe” claim. Verification reduces risk but does not guarantee another person's behavior.</p>
+          <p className="mt-3 text-xs text-muted-foreground">Verification reduces risk but does not guarantee another person's behavior or the quality of an organization.</p>
         </div>
-        <Field label="Verification type">
-          <Select value={kind} onValueChange={(v) => setKind(v as typeof kind)}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="identity">Identity verification</SelectItem>
-              <SelectItem value="ngo">NGO verification</SelectItem>
-              <SelectItem value="business">Business verification</SelectItem>
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field label="Details (optional)">
-          <Textarea rows={3} value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} placeholder="Registration numbers, website, or relevant links." />
-        </Field>
-        <div className="flex justify-end">
-          <Button onClick={submit} disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Submit request"}</Button>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <div className="font-semibold">NGO or business verification</div>
+            <p className="text-sm text-muted-foreground">Submit registration details and upload evidence to a private document store.</p>
+          </div>
+          <Link to="/verification"><Button>Start verification</Button></Link>
         </div>
       </div>
-
       <div className="mt-6">
         <h3 className="text-sm font-semibold mb-2">Your requests</h3>
         {requests.length === 0 ? (
@@ -989,6 +975,7 @@ function AppearanceSection() {
 function AboutSection() {
   const navigate = useNavigate();
   const signOut = async () => {
+    await unregisterMobilePushNotifications();
     await supabase.auth.signOut();
     navigate({ to: "/" });
   };

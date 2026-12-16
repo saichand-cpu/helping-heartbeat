@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 function adminClient() {
@@ -35,7 +35,6 @@ export const Route = createFileRoute("/api/razorpay-webhook")({
         const event = String(payload?.event ?? "");
         const entity = payload?.payload?.subscription?.entity;
         const subscriptionId = entity?.id as string | undefined;
-        if (!subscriptionId) return Response.json({ ok: true, ignored: true });
 
         const supported = [
           "subscription.authenticated",
@@ -47,16 +46,66 @@ export const Route = createFileRoute("/api/razorpay-webhook")({
           "subscription.completed",
         ];
         if (!supported.includes(event)) return Response.json({ ok: true, ignored: true });
+        if (!subscriptionId) return Response.json({ ok: true, ignored: true });
+
+        const rawEventId = request.headers.get("x-razorpay-event-id")?.trim();
+        const eventId = (rawEventId || createHash("sha256").update(raw).digest("hex")).slice(0, 200);
+        const payloadHash = createHash("sha256").update(raw).digest("hex");
+        let supabase: ReturnType<typeof adminClient> | null = null;
 
         try {
-          const supabase = adminClient();
+          supabase = adminClient();
+          const nowIso = new Date().toISOString();
+          const { error: insertError } = await supabase.from("razorpay_webhook_events").insert({
+            event_id: eventId,
+            event_name: event,
+            subscription_id: subscriptionId,
+            payload_hash: payloadHash,
+            status: "processing",
+            attempt_count: 1,
+            received_at: nowIso,
+          });
+          if (insertError) {
+            if (insertError.code !== "23505") throw insertError;
+            const { data: prior, error: priorError } = await supabase
+              .from("razorpay_webhook_events")
+              .select("event_id, payload_hash, status, attempt_count, received_at")
+              .eq("event_id", eventId)
+              .maybeSingle();
+            if (priorError) throw priorError;
+            if (!prior) throw new Error("Webhook idempotency record could not be loaded");
+            if (prior.payload_hash !== payloadHash) {
+              return Response.json({ error: "Webhook event ID payload mismatch" }, { status: 409 });
+            }
+            if (prior.status === "processed") return Response.json({ ok: true, duplicate: true });
+            const staleBefore = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+            let claim = supabase.from("razorpay_webhook_events")
+              .update({ status: "processing", attempt_count: prior.attempt_count + 1, received_at: nowIso, last_error: null })
+              .eq("event_id", eventId)
+              .eq("status", prior.status);
+            if (prior.status === "processing") claim = claim.lt("received_at", staleBefore);
+            const { data: claimed, error: claimError } = await claim.select("event_id").maybeSingle();
+            if (claimError) throw claimError;
+            if (!claimed) return Response.json({ error: "Webhook event is already being processed" }, { status: 409 });
+          }
+
           const { data: sub, error: lookupError } = await supabase
             .from("subscriptions")
-            .select("id, user_id, tier, status")
+            .select("id, user_id, tier, status, updated_at")
             .eq("razorpay_subscription_id", subscriptionId)
             .maybeSingle();
           if (lookupError) throw lookupError;
-          if (!sub) return Response.json({ ok: true, ignored: true });
+          if (!sub) throw new Error("Subscription record not found yet; retry delivery");
+
+          const eventCreatedAt = payload?.created_at ? new Date(Number(payload.created_at) * 1000) : null;
+          if (eventCreatedAt && Number.isFinite(eventCreatedAt.getTime()) &&
+              eventCreatedAt.getTime() + 5000 < new Date(sub.updated_at).getTime()) {
+            const { error: staleMarkError } = await supabase.from("razorpay_webhook_events")
+              .update({ status: "processed", processed_at: new Date().toISOString(), last_error: "Ignored stale event" })
+              .eq("event_id", eventId);
+            if (staleMarkError) throw staleMarkError;
+            return Response.json({ ok: true, ignored: true, stale: true });
+          }
 
           const currentStart = entity?.current_start
             ? new Date(entity.current_start * 1000).toISOString()
@@ -66,15 +115,17 @@ export const Route = createFileRoute("/api/razorpay-webhook")({
             : null;
 
           if (event === "subscription.authenticated") {
-            // Authorization alone is not proof of a successful subscription charge.
-            const update: Record<string, unknown> = { status: "authenticated" };
-            if (currentStart) update.current_period_start = currentStart;
-            if (currentEnd) {
-              update.current_period_end = currentEnd;
-              update.expires_at = currentEnd;
+            // Never downgrade a subscription after a later activation/charge event.
+            if (sub.status !== "active") {
+              const update: Record<string, unknown> = { status: "authenticated" };
+              if (currentStart) update.current_period_start = currentStart;
+              if (currentEnd) {
+                update.current_period_end = currentEnd;
+                update.expires_at = currentEnd;
+              }
+              const { error } = await supabase.from("subscriptions").update(update).eq("id", sub.id);
+              if (error) throw error;
             }
-            const { error } = await supabase.from("subscriptions").update(update).eq("id", sub.id);
-            if (error) throw error;
           } else if (["subscription.activated", "subscription.charged", "subscription.resumed"].includes(event)) {
             const update: Record<string, unknown> = { status: "active", cancel_at_period_end: false };
             if (currentStart) update.current_period_start = currentStart;
@@ -133,9 +184,18 @@ export const Route = createFileRoute("/api/razorpay-webhook")({
             if (profileError) throw profileError;
           }
 
+          const { error: eventCompleteError } = await supabase.from("razorpay_webhook_events")
+            .update({ status: "processed", processed_at: new Date().toISOString(), last_error: null })
+            .eq("event_id", eventId);
+          if (eventCompleteError) throw eventCompleteError;
           return Response.json({ ok: true });
         } catch (error) {
           console.error("[razorpay-webhook] event processing failed", event, error);
+          if (supabase) {
+            await supabase.from("razorpay_webhook_events")
+              .update({ status: "failed", last_error: String(error).slice(0, 1000) })
+              .eq("event_id", eventId);
+          }
           // A non-2xx response lets Razorpay retry transient database failures.
           return Response.json({ error: "Webhook processing failed" }, { status: 500 });
         }

@@ -162,6 +162,7 @@ export type HumiActionKind =
   | "open_leaderboard"
   | "open_pricing"
   | "open_dashboard"
+  | "open_verification"
   | "prompt";
 
 export type HumiAction = {
