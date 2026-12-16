@@ -160,6 +160,8 @@ export type HumiActionKind =
   | "open_feed"
   | "open_messages"
   | "open_leaderboard"
+  | "open_pricing"
+  | "open_dashboard"
   | "prompt";
 
 export type HumiAction = {
