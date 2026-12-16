@@ -79,6 +79,27 @@ export const Route = createFileRoute("/api/register-push-token")({
 
         return Response.json({ ok: true });
       },
+      DELETE: async ({ request }) => {
+        const authHeader = request.headers.get("authorization") ?? "";
+        const accessToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+        if (!accessToken) return Response.json({ error: "Authentication required." }, { status: 401 });
+        const client = userClient(accessToken);
+        if (!client) return Response.json({ error: "Push registration is not configured." }, { status: 503 });
+        const { data, error: userError } = await client.auth.getUser(accessToken);
+        if (userError || !data.user) return Response.json({ error: "Invalid authentication token." }, { status: 401 });
+        let body: Body;
+        try { body = (await request.json()) as Body; }
+        catch { return Response.json({ error: "Invalid JSON." }, { status: 400 }); }
+        const token = body.token?.trim() ?? "";
+        if (!token || token.length > 4096) return Response.json({ error: "A valid FCM token is required." }, { status: 400 });
+        const { error } = await client.from("mobile_push_tokens").delete()
+          .eq("token", token).eq("user_id", data.user.id);
+        if (error) {
+          console.error("[register-push-token] delete failed", error);
+          return Response.json({ error: "Unable to unregister this device." }, { status: 500 });
+        }
+        return Response.json({ ok: true });
+      },
     },
   },
 });
