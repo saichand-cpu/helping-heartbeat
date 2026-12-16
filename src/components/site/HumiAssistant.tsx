@@ -138,7 +138,8 @@ export function HumiAssistant() {
         const { value, done } = await reader.read();
         if (done) break;
         acc += decoder.decode(value, { stream: true });
-        const parsed = splitHumiActions(acc);\n        setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content: parsed.content, actions: parsed.actions } : m)));
+        const parsed = splitHumiActions(acc);
+        setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content: parsed.content, actions: parsed.actions } : m)));
       }
       if (!acc) {
         setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content: "_HUMI had nothing to say. Try again?_" } : m)));
