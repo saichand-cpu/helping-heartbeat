@@ -102,6 +102,8 @@
     "vite": "^8.0.16"
   },
   "overrides": {
-    "@grpc/grpc-js": "^1.14.7"
+    "@grpc/grpc-js": "^1.14.7",
+    "glob": "^15.0.5",
+    "minimatch": "^11.0.13"
   }
 }
