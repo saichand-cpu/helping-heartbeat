@@ -272,7 +272,9 @@ export const createRazorpaySubscription = createServerFn({ method: "POST" })
       razorpay_subscription_id: subscription.id,
       current_period_start: start,
       current_period_end: end,
-      expires_at: end,
+      // Keep a non-null placeholder until Razorpay supplies the first billing period.
+      // This row remains status=created and does not grant premium access.
+      expires_at: end ?? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
       cancel_at_period_end: false,
     });
     if (subErr) {
