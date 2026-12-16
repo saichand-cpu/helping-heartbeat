@@ -443,8 +443,28 @@ export const cancelSubscription = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: sub } = await supabaseAdmin.from("subscriptions").select("id").eq("user_id", context.userId).eq("status", "active").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const { data: sub, error: lookupError } = await supabaseAdmin.from("subscriptions")
+      .select("id")
+      .eq("user_id", context.userId)
+      .eq("status", "active")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (lookupError) throw new Error("Could not load subscription");
     if (!sub) return { ok: false };
-    await supabaseAdmin.from("subscriptions").update({ status: "cancelled", cancelled_at: new Date().toISOString() }).eq("id", sub.id);
+    const { error: updateError } = await supabaseAdmin.from("subscriptions")
+      .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
+      .eq("id", sub.id);
+    if (updateError) throw new Error("Could not cancel the subscription record");
+    const { data: otherActive, error: activeError } = await supabaseAdmin.from("subscriptions")
+      .select("tier")
+      .eq("user_id", context.userId)
+      .eq("status", "active")
+      .gt("expires_at", new Date().toISOString())
+      .order("expires_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (activeError) throw new Error("Subscription cancelled; premium access status needs reconciliation");
+    await supabaseAdmin.from("profiles").update({ premium_tier: otherActive?.tier ?? "free" }).eq("id", context.userId);
     return { ok: true };
   });
