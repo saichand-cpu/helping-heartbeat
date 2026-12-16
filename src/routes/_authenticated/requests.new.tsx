@@ -73,11 +73,14 @@ function NewRequest() {
     if (!raw) return;
     sessionStorage.removeItem("humi:prefill:request");
     try {
-      const p = JSON.parse(raw) as Partial<Record<"title" | "description" | "category" | "urgency", string>>;
+      const p = JSON.parse(raw) as Partial<Record<"title" | "description" | "category" | "urgency" | "location" | "budget" | "deadline", string>>;
       if (p.title) setTitle(p.title.slice(0, 160));
       if (p.description) setDescription(p.description.slice(0, 5000));
       if (p.category && categories.some((item) => item.value === p.category)) setCategory(p.category);
       if (p.urgency && urgencies.some((item) => item.value === p.urgency)) setUrgency(p.urgency);
+      if (p.location) setLocation(p.location.slice(0, 180));
+      if (p.budget) setBudget(p.budget.slice(0, 12));
+      if (p.deadline && /^\\d{4}-\\d{2}-\\d{2}$/.test(p.deadline)) setDeadline(p.deadline);
       toast.success("HUMI filled a draft for you. Review it before posting.");
     } catch {
       // Ignore invalid session data.
