@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import {
   Sparkles, RefreshCw, Lock, Users, HeartHandshake, CheckCircle2,
-  Newspaper, Eye, MousePointerClick, TrendingUp, TrendingDown, Minus,
+  Newspaper, Eye, MousePointerClick, TrendingUp, TrendingDown, Minus, BadgeCheck, Building2, HandHeart, FileCheck2,
 } from "lucide-react";
 import { getHumiBriefing, type HumiMetrics } from "@/lib/humi.functions";
 
@@ -93,6 +93,7 @@ function MetricsContent() {
         <>
           <TrendGrid data={data} />
           <TotalsRow data={data} />
+          <CsrImpactPanel />
         </>
       )}
     </div>
@@ -197,6 +198,66 @@ function TrendGrid({ data }: { data: HumiMetrics }) {
         })}
       </div>
     </div>
+  );
+}
+
+function CsrImpactPanel() {
+  const [metrics, setMetrics] = useState({ verifiedNgos: 0, verifiedBusinesses: 0, completedRequests: 0, pendingVerifications: 0, impactProofs: 0 });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const [ngos, businesses, completed, pending, proofs] = await Promise.all([
+        supabase.from("profiles").select("id", { count: "exact", head: true }).eq("account_type", "business").eq("org_type", "ngo").eq("verified", true),
+        supabase.from("profiles").select("id", { count: "exact", head: true }).eq("account_type", "business").is("org_type", null).eq("verified", true),
+        supabase.from("help_requests").select("id", { count: "exact", head: true }).eq("status", "completed"),
+        supabase.from("verification_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+        supabase.from("capsule_proofs").select("id", { count: "exact", head: true }),
+      ]);
+      if (!active) return;
+      const errors = [ngos.error, businesses.error, completed.error, pending.error, proofs.error].filter(Boolean);
+      if (errors.length) console.error("[csr-impact] metrics query failed", errors);
+      setMetrics({
+        verifiedNgos: ngos.count ?? 0,
+        verifiedBusinesses: businesses.count ?? 0,
+        completedRequests: completed.count ?? 0,
+        pendingVerifications: pending.count ?? 0,
+        impactProofs: proofs.count ?? 0,
+      });
+      setLoading(false);
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const items = [
+    { label: "Verified NGO partners", value: metrics.verifiedNgos, Icon: HandHeart },
+    { label: "Verified businesses", value: metrics.verifiedBusinesses, Icon: Building2 },
+    { label: "Help requests fulfilled", value: metrics.completedRequests, Icon: BadgeCheck },
+    { label: "Pending verifications", value: metrics.pendingVerifications, Icon: FileCheck2 },
+    { label: "Community impact proofs", value: metrics.impactProofs, Icon: CheckCircle2 },
+  ];
+
+  return (
+    <section className="space-y-3">
+      <div>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">CSR & community impact</h2>
+        <p className="text-xs text-muted-foreground mt-1">Verified partner pipeline and recorded community outcomes. These are operational counts, not audited donation or tax-receipt totals.</p>
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        {items.map((item) => (
+          <div key={item.label} className="rounded-2xl bg-card border border-border p-4 shadow-soft">
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>{item.label}</span><item.Icon className="h-4 w-4 shrink-0" />
+            </div>
+            <div className="mt-2 text-2xl font-bold">{loading ? "—" : item.value}</div>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Link to="/admin" className="text-sm text-primary hover:underline">Open admin verification and moderation →</Link>
+      </div>
+    </section>
   );
 }
 
