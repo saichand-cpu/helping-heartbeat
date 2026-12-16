@@ -28,7 +28,7 @@ function splitHumiActions(raw: string): { content: string; actions: HumiAction[]
   const tail = raw.slice(index + ACTIONS_DELIMITER.length).trim().replace(/^```(json)?|```$/g, "").trim();
   try {
     const parsed = JSON.parse(tail);
-    const allowed = new Set(["create_request", "create_post", "open_request_composer", "open_post_composer", "emergency_request", "find_helpers", "find_ngos", "open_feed", "open_messages", "open_leaderboard", "prompt"]);
+    const allowed = new Set(["create_request", "create_post", "open_request_composer", "open_post_composer", "open_support", "emergency_request", "find_helpers", "find_ngos", "open_feed", "open_messages", "open_leaderboard", "prompt"]);
     return { content, actions: Array.isArray(parsed) ? parsed.filter((a) => a && allowed.has(a.kind) && typeof a.label === "string" && (!a.payload || typeof a.payload === "object")).slice(0, 3) : [] };
   } catch {
     return { content: raw, actions: [] };
@@ -241,6 +241,8 @@ export function HumiAssistant() {
                     setOpen(false); void navigate({ to: "/requests/new" });
                   } else if (action.kind === "open_post_composer") {
                     setOpen(false); void navigate({ to: "/create-post" });
+                  } else if (action.kind === "open_support") {
+                    setOpen(false); void navigate({ to: "/report-and-grievance" });
                   } else if (action.kind === "find_helpers" || action.kind === "find_ngos") {
                     sessionStorage.setItem("humi:prefill:search", payload.q ?? ""); setOpen(false); void navigate({ to: "/search" });
                   } else if (action.kind === "open_feed") { setOpen(false); void navigate({ to: "/feed" }); }
