@@ -130,7 +130,7 @@ export function SubscriptionPanel() {
                     <HeartHandshake className="h-6 w-6 text-emerald-500" />
                   )}
                   <h3 className="text-2xl font-bold">{sub.plan_name}</h3>
-                  <Badge variant={sub.cancelled_at ? "secondary" : "default"} className="ml-1">
+                  <Badge variant={sub.cancelled_at || sub.cancel_at_period_end ? "secondary" : "default"} className="ml-1">
                     {sub.cancelled_at || sub.cancel_at_period_end ? "Cancels at period end" : "Active"}
                   </Badge>
                 </div>
