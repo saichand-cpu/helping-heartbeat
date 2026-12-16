@@ -297,7 +297,9 @@ export const verifyRazorpaySubscription = createServerFn({ method: "POST" })
     if (!keySecret) throw new Error("Razorpay is not configured");
     const expected = createHmac("sha256", keySecret).update(`${data.razorpay_payment_id}|${data.razorpay_subscription_id}`).digest("hex");
     const given = data.razorpay_signature;
-    const ok = expected.length === given.length && timingSafeEqual(Buffer.from(expected), Buffer.from(given));
+    const expectedBytes = Buffer.from(expected, "utf8");
+    const givenBytes = Buffer.from(given, "utf8");
+    const ok = expectedBytes.length === givenBytes.length && timingSafeEqual(expectedBytes, givenBytes);
     if (!ok) throw new Error("Subscription verification failed");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
