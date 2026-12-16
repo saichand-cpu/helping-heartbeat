@@ -15,7 +15,8 @@ const CANONICAL_PLANS = {
   creator: { name: "HumanLink Creator", price_cents: 9900 },
   volunteer: { name: "HumanLink Volunteer Plus", price_cents: 6900 },
   professional: { name: "HumanLink Professional", price_cents: 14900 },
-  ngo: { name: "HumanLink NGO", price_cents: 19900 },
+  pro: { name: "HumanLink Pro", price_cents: 59900 },
+  ngo: { name: "HumanLink NGO", price_cents: 29900 },
   business: { name: "HumanLink Business Starter", price_cents: 29900 },
   business_growth: { name: "HumanLink Business Growth", price_cents: 59900 },
   business_pro: { name: "HumanLink Business Pro", price_cents: 99900 },
@@ -147,6 +148,7 @@ export const verifyRazorpayPayment = createServerFn({ method: "POST" })
       : nameLower.includes("business") ? "business"
       : nameLower.includes("ngo") ? "ngo"
       : nameLower.includes("professional") ? "professional"
+      : nameLower === "humanlink pro" ? "pro"
       : nameLower.includes("volunteer") ? "volunteer"
       : nameLower.includes("creator") ? "creator"
       : nameLower.includes("plus") ? "plus"
