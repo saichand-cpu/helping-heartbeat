@@ -44,13 +44,13 @@ function CreatePostPage() {
   const current = useMemo(() => SECTORS.find((s) => s.key === sector)!, [sector]);
   const isPaid = current.paid;
   const eligiblePostingTiers = sector === "job" || sector === "business"
-    ? ["business", "business_growth", "business_pro", "professional"]
+    ? ["pro", "business", "business_growth", "business_pro", "professional"]
     : sector === "skill"
-      ? ["creator", "professional"]
-      : ["professional", "business", "business_growth", "business_pro"];
+      ? ["pro", "creator", "professional"]
+      : ["pro", "professional", "business", "business_growth", "business_pro"];
   const canPublish = !isPaid || eligiblePostingTiers.includes(premiumTier ?? "");
-  const upgradeTier: TierKey = sector === "skill" ? "creator" : sector === "service" ? "professional" : "business_growth";
-  const upgradePlanName = sector === "skill" ? "Creator" : sector === "service" ? "Professional" : "Business Growth";
+  const upgradeTier: TierKey = sector === "skill" ? "creator" : sector === "service" ? "professional" : "pro";
+  const upgradePlanName = sector === "skill" ? "Creator" : sector === "service" ? "Professional" : "HumanLink Pro";
   const upgradePrice = sector === "skill" ? 99 : sector === "service" ? 149 : 599;
 
   useEffect(() => {
