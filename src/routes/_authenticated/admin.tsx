@@ -968,7 +968,7 @@ function RevenuePanel() {
     if (!q.trim()) return true;
     const query = q.toLowerCase();
     return (
-      p.razorpay_order_id.toLowerCase().includes(query) ||
+      (p.razorpay_order_id ?? "").toLowerCase().includes(query) ||
       (p.razorpay_payment_id ?? "").toLowerCase().includes(query) ||
       p.plan_name.toLowerCase().includes(query) ||
       (profiles[p.user_id]?.full_name ?? "").toLowerCase().includes(query)
@@ -1006,6 +1006,7 @@ function RevenuePanel() {
     { label: "Pro Subscribers", value: proSubs, tone: "from-amber-400 to-orange-500" },
     { label: "NGO Subscribers", value: ngoSubs, tone: "from-emerald-400 to-green-500" },
     { label: "Refunded", value: `₹${refunded.toLocaleString("en-IN")}`, tone: "from-orange-400 to-rose-500" },
+    { label: "Pending Refunds", value: pendingRefunds, tone: "from-yellow-400 to-amber-500" },
     { label: "Failed Payments", value: failedCount, tone: "from-rose-400 to-red-500" },
   ];
 
