@@ -29,7 +29,7 @@ function splitHumiActions(raw: string): { content: string; actions: HumiAction[]
   try {
     const parsed = JSON.parse(tail);
     const allowed = new Set(["create_request", "create_post", "open_request_composer", "open_post_composer", "emergency_request", "find_helpers", "find_ngos", "open_feed", "open_messages", "open_leaderboard", "prompt"]);
-    return { content, actions: Array.isArray(parsed) ? parsed.filter((a) => a && allowed.has(a.kind) && typeof a.label === "string" && a.payload && typeof a.payload === "object").slice(0, 3) : [] };
+    return { content, actions: Array.isArray(parsed) ? parsed.filter((a) => a && allowed.has(a.kind) && typeof a.label === "string" && (!a.payload || typeof a.payload === "object")).slice(0, 3) : [] };
   } catch {
     return { content: raw, actions: [] };
   }
