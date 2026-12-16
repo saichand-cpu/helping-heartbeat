@@ -157,7 +157,7 @@ export function SubscriptionPanel() {
           <div className="flex gap-2">
             {isActive ? (
               <>
-                <Button variant="outline" onClick={() => setOpenCheckout("business_pro")}>
+                <Button variant="outline" onClick={() => setOpenCheckout("pro")}>
                   Change plan
                 </Button>
                 {!sub?.cancelled_at && !sub?.cancel_at_period_end && (
@@ -173,13 +173,19 @@ export function SubscriptionPanel() {
                   onClick={() => setOpenCheckout("ngo")}
                   className="bg-emerald-500 hover:bg-emerald-500/90 text-black border-0"
                 >
-                  <HeartHandshake className="h-4 w-4 mr-1" /> NGO · ₹199
+                  <HeartHandshake className="h-4 w-4 mr-1" /> NGO · ₹299
                 </Button>
                 <Button
                   onClick={() => setOpenCheckout("business")}
                   className="bg-primary hover:bg-primary/90 text-primary-foreground border-0 shadow-sm"
                 >
                   <Crown className="h-4 w-4 mr-1" /> Business · ₹299
+                </Button>
+                <Button
+                  onClick={() => setOpenCheckout("pro")}
+                  className="bg-amber-500 hover:bg-amber-500/90 text-black border-0"
+                >
+                  <Crown className="h-4 w-4 mr-1" /> Pro · ₹599
                 </Button>
               </>
             )}
