@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet, redirect, Link, useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import { humanLinkLabel, normalizeHumanLinkLanguage, type HumanLinkLanguage } from "@/lib/i18n";
 import { Logo } from "@/components/site/Logo";
 import { Button } from "@/components/ui/button";
 import {
@@ -59,11 +60,33 @@ function AuthedLayout() {
   const { theme, toggle } = useTheme();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
+  const [language, setLanguage] = useState<HumanLinkLanguage>("en");
   const { isAdmin } = useIsAdmin();
   const sidebarNav = [...primaryNav, ...communityNav];
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
+    const onLanguageChange = (event: Event) => {
+      const value = (event as CustomEvent<string>).detail;
+      setLanguage(normalizeHumanLinkLanguage(value));
+    };
+    window.addEventListener("humanlink-language-changed", onLanguageChange);
+    return () => window.removeEventListener("humanlink-language-changed", onLanguageChange);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const { data } = await supabase.auth.getUser();
+      if (!active || !data.user) return;
+      setEmail(data.user.email ?? "");
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("preferred_language")
+        .eq("id", data.user.id)
+        .maybeSingle();
+      if (active) setLanguage(normalizeHumanLinkLanguage(profile?.preferred_language));
+    })();
+    return () => { active = false; };
   }, []);
 
   const signOut = async () => {
@@ -81,7 +104,7 @@ function AuthedLayout() {
       className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors"
     >
       <n.icon className="h-[18px] w-[18px]" />
-      {n.label}
+      {humanLinkLabel(n.label, language)}
     </Link>
   );
 
@@ -99,30 +122,30 @@ function AuthedLayout() {
                 <Plus className="h-4 w-4 mr-2" /> Ask for help
               </Button>
             </Link>
-            <div className="mt-6 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Your HumanLink</div>
+            <div className="mt-6 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{humanLinkLabel("Your HumanLink", language)}</div>
             <nav className="mt-2 space-y-1">
               {primaryNav.map(navLink)}
             </nav>
-            <div className="mt-6 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Community & tools</div>
+            <div className="mt-6 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{humanLinkLabel("Community & tools", language)}</div>
             <nav className="mt-2 space-y-1">
               {communityNav.map(navLink)}
             </nav>
             {isAdmin && (
               <>
-                <div className="mt-6 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Administration</div>
+                <div className="mt-6 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{humanLinkLabel("Administration", language)}</div>
                 <nav className="mt-2 space-y-1">
-                  <Link to="/admin-metrics" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted"><BarChart3 className="h-[18px] w-[18px]" /> Platform metrics</Link>
-                  <Link to="/admin" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted"><Shield className="h-[18px] w-[18px]" /> Admin console</Link>
+                  <Link to="/admin-metrics" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted"><BarChart3 className="h-[18px] w-[18px]" /> {humanLinkLabel("Platform metrics", language)}</Link>
+                  <Link to="/admin" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted"><Shield className="h-[18px] w-[18px]" /> {humanLinkLabel("Admin console", language)}</Link>
                 </nav>
               </>
             )}
             <div className="mt-6 pt-4 border-t border-border">
-              {isAdmin && <div className="flex items-center gap-1.5 mb-3 rounded-lg px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30"><Crown className="h-3 w-3" /> Admin access</div>}
+              {isAdmin && <div className="flex items-center gap-1.5 mb-3 rounded-lg px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30"><Crown className="h-3 w-3" /> {humanLinkLabel("Admin access", language)}</div>}
               <div className="flex items-center gap-2">
                 <Button variant="ghost" size="sm" onClick={toggle} className="flex-1 justify-start rounded-xl">
-                  {theme === "dark" ? <Sun className="h-4 w-4 mr-2" /> : <Moon className="h-4 w-4 mr-2" />} Appearance
+                  {theme === "dark" ? <Sun className="h-4 w-4 mr-2" /> : <Moon className="h-4 w-4 mr-2" />} {humanLinkLabel("Appearance", language)}
                 </Button>
-                <Button variant="ghost" size="icon" onClick={signOut} className="rounded-xl" aria-label="Sign out"><LogOut className="h-4 w-4" /></Button>
+                <Button variant="ghost" size="icon" onClick={signOut} className="rounded-xl" aria-label={humanLinkLabel("Sign out", language)}><LogOut className="h-4 w-4" /></Button>
               </div>
               <div className="text-xs text-muted-foreground truncate px-2 mt-2">{email}</div>
             </div>
@@ -134,7 +157,7 @@ function AuthedLayout() {
             <Logo />
             <div className="flex items-center gap-1">
               <NotificationBell />
-              <Link to="/requests/new"><Button size="sm" className="h-9 rounded-xl"><Plus className="h-4 w-4 mr-1" /> Ask</Button></Link>
+              <Link to="/requests/new"><Button size="sm" className="h-9 rounded-xl"><Plus className="h-4 w-4 mr-1" /> {humanLinkLabel("Ask", language)}</Button></Link>
             </div>
           </div>
           <main className="min-h-[80vh] min-w-0 mt-3 lg:mt-0">
@@ -151,21 +174,21 @@ function AuthedLayout() {
                 activeProps={{ className: "text-primary bg-primary/10" }}
                 inactiveProps={{ className: "text-muted-foreground" }}
                 className="flex flex-col items-center justify-center gap-0.5 py-2 rounded-xl text-[10px] font-medium transition-colors min-w-0">
-                <n.icon className="h-5 w-5" /><span className="truncate max-w-full">{n.label}</span>
+                <n.icon className="h-5 w-5" /><span className="truncate max-w-full">{humanLinkLabel(n.label, language)}</span>
               </Link>
             ))}
             <DropdownMenu>
               <DropdownMenuTrigger className="flex flex-col items-center justify-center gap-0.5 py-2 rounded-xl text-[10px] font-medium text-muted-foreground data-[state=open]:text-primary data-[state=open]:bg-primary/10">
-                <MoreHorizontal className="h-5 w-5" /><span>More</span>
+                <MoreHorizontal className="h-5 w-5" /><span>{humanLinkLabel("More", language)}</span>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" side="top" className="mb-2 w-60 rounded-2xl">
-                <DropdownMenuLabel className="text-xs">More from HumanLink</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-xs">{humanLinkLabel("More from HumanLink", language)}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {communityNav.map((n) => <DropdownMenuItem key={n.to} asChild><Link to={n.to} className="cursor-pointer"><n.icon className="h-4 w-4 mr-2" />{n.label}</Link></DropdownMenuItem>)}
-                {isAdmin && <><DropdownMenuSeparator /><DropdownMenuItem asChild><Link to="/admin-metrics"><BarChart3 className="h-4 w-4 mr-2" /> Platform metrics</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/admin"><Shield className="h-4 w-4 mr-2" /> Admin console</Link></DropdownMenuItem></>}
+                {communityNav.map((n) => <DropdownMenuItem key={n.to} asChild><Link to={n.to} className="cursor-pointer"><n.icon className="h-4 w-4 mr-2" />{humanLinkLabel(n.label, language)}</Link></DropdownMenuItem>)}
+                {isAdmin && <><DropdownMenuSeparator /><DropdownMenuItem asChild><Link to="/admin-metrics"><BarChart3 className="h-4 w-4 mr-2" /> {humanLinkLabel("Platform metrics", language)}</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/admin"><Shield className="h-4 w-4 mr-2" /> {humanLinkLabel("Admin console", language)}</Link></DropdownMenuItem></>}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={toggle}>{theme === "dark" ? <Sun className="h-4 w-4 mr-2" /> : <Moon className="h-4 w-4 mr-2" />}Appearance</DropdownMenuItem>
-                <DropdownMenuItem onClick={signOut} className="text-destructive focus:text-destructive"><LogOut className="h-4 w-4 mr-2" />Sign out</DropdownMenuItem>
+                <DropdownMenuItem onClick={toggle}>{theme === "dark" ? <Sun className="h-4 w-4 mr-2" /> : <Moon className="h-4 w-4 mr-2" />}{humanLinkLabel("Appearance", language)}</DropdownMenuItem>
+                <DropdownMenuItem onClick={signOut} className="text-destructive focus:text-destructive"><LogOut className="h-4 w-4 mr-2" />{humanLinkLabel("Sign out", language)}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

@@ -237,6 +237,7 @@ function AccountSection() {
     setSaving(false);
     if (error || privError) return toast.error((error ?? privError)!.message);
     toast.success("Profile saved");
+    window.dispatchEvent(new CustomEvent("humanlink-language-changed", { detail: form.preferred_language }));
   };
 
   if (loading) return <SkeletonBlock />;
@@ -755,6 +756,7 @@ function PreferencesSection() {
     setSaving(false);
     if (error || privError) return toast.error((error ?? privError)!.message);
     toast.success("Preferences saved");
+    window.dispatchEvent(new CustomEvent("humanlink-language-changed", { detail: form.preferred_language }));
   };
 
   if (loading) return <SkeletonBlock />;
@@ -818,43 +820,96 @@ function SubscriptionSection() {
 /* ============ VERIFICATION ============ */
 function VerificationSection() {
   const { user } = useAuth();
-  const [requests, setRequests] = useState<{ id: string; kind: string; status: string; created_at: string }[]>([]);
+  const [requests, setRequests] = useState<{ id: string; kind: string; status: string; created_at: string; organization_name: string | null; admin_notes: string | null }[]>([]);
   const [kind, setKind] = useState<"ngo" | "business" | "identity">("identity");
-  const [notes, setNotes] = useState("");
+  const [form, setForm] = useState({
+    organization_name: "", registration_number: "", website_url: "",
+    contact_name: "", contact_phone: "", country: "", notes: "",
+  });
+  const [document, setDocument] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
 
   const load = async () => {
     if (!user) return;
-    const { data } = await supabase.from("verification_requests").select("id, kind, status, created_at").eq("user_id", user.id).order("created_at", { ascending: false });
-    setRequests((data ?? []) as { id: string; kind: string; status: string; created_at: string }[]);
+    const { data, error } = await supabase
+      .from("verification_requests")
+      .select("id, kind, status, created_at, organization_name, admin_notes")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false });
+    if (error) {
+      toast.error("Could not load verification history: " + error.message);
+      return;
+    }
+    setRequests((data ?? []) as typeof requests);
   };
-  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [user]);
+  useEffect(() => { void load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [user]);
 
   const submit = async () => {
     if (!user) return;
+    if (!document) return toast.error("Attach the supporting document to continue.");
+    if (document.size > 8 * 1024 * 1024) return toast.error("Document must be 8 MB or smaller.");
+    if (!["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(document.type)) {
+      return toast.error("Upload a PDF, JPG, PNG or WebP document.");
+    }
+    if (kind !== "identity") {
+      if (!form.organization_name.trim() || !form.registration_number.trim() || !form.country.trim()) {
+        return toast.error("Organization name, registration number and country are required.");
+      }
+      if (form.website_url.trim()) {
+        try { new URL(form.website_url.trim()); } catch { return toast.error("Enter a valid organization website URL."); }
+      }
+    }
+
     setSaving(true);
-    const { error } = await supabase.from("verification_requests").insert({ user_id: user.id, kind, notes: notes.trim() || null });
+    const safeName = document.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100);
+    const path = `${user.id}/${crypto.randomUUID()}-${safeName}`;
+    const { error: uploadError } = await supabase.storage
+      .from("verification-documents")
+      .upload(path, document, { upsert: false, contentType: document.type });
+    if (uploadError) {
+      setSaving(false);
+      return toast.error("Document upload failed: " + uploadError.message);
+    }
+
+    const { error } = await supabase.from("verification_requests").insert({
+      user_id: user.id,
+      kind,
+      status: "pending",
+      document_url: path,
+      organization_name: kind === "identity" ? null : form.organization_name.trim(),
+      registration_number: kind === "identity" ? null : form.registration_number.trim(),
+      website_url: kind === "identity" ? null : form.website_url.trim() || null,
+      contact_name: form.contact_name.trim() || null,
+      contact_phone: form.contact_phone.trim() || null,
+      country: kind === "identity" ? null : form.country.trim(),
+      notes: form.notes.trim() || null,
+    });
+    if (error) {
+      await supabase.storage.from("verification-documents").remove([path]);
+      setSaving(false);
+      return toast.error("Could not submit verification request: " + error.message);
+    }
     setSaving(false);
-    if (error) return toast.error(error.message);
-    setNotes("");
-    toast.success("Verification request submitted");
-    load();
+    setForm({ organization_name: "", registration_number: "", website_url: "", contact_name: "", contact_phone: "", country: "", notes: "" });
+    setDocument(null);
+    toast.success("Verification request submitted securely.");
+    void load();
   };
 
   const emailVerified = Boolean(user?.email_confirmed_at);
 
   return (
     <div>
-      <SectionHeader title="Verification & trust" description="Build trust gradually. Basic participation requires a verified email; stronger verification is available for higher-risk activities." />
+      <SectionHeader title="Verification & trust" description="Submit supporting evidence for identity, NGO or business verification. Sensitive documents are stored privately and visible only to you and authorized reviewers." />
       <div className="rounded-2xl border p-4 space-y-4">
         <div className="rounded-xl bg-muted/50 p-4 text-sm">
           <div className="font-semibold flex items-center gap-2"><BadgeCheck className="h-4 w-4 text-primary" /> Trust status</div>
           <div className="mt-2 grid gap-2 sm:grid-cols-3">
             <div><span className="text-muted-foreground">Email</span><div className="font-medium">{emailVerified ? "Verified" : "Not verified"}</div></div>
-            <div><span className="text-muted-foreground">Identity</span><div className="font-medium">Optional</div></div>
-            <div><span className="text-muted-foreground">Organization</span><div className="font-medium">Review required</div></div>
+            <div><span className="text-muted-foreground">Identity</span><div className="font-medium">Evidence review</div></div>
+            <div><span className="text-muted-foreground">Organization</span><div className="font-medium">Evidence review</div></div>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">HumanLink will never display a “100% safe” claim. Verification reduces risk but does not guarantee another person's behavior.</p>
+          <p className="mt-3 text-xs text-muted-foreground">Verification reduces risk but does not guarantee another person's behavior. Never upload passwords, OTPs, PINs or payment card details.</p>
         </div>
         <Field label="Verification type">
           <Select value={kind} onValueChange={(v) => setKind(v as typeof kind)}>
@@ -866,11 +921,28 @@ function VerificationSection() {
             </SelectContent>
           </Select>
         </Field>
-        <Field label="Details (optional)">
-          <Textarea rows={3} value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} placeholder="Registration numbers, website, or relevant links." />
+        {kind !== "identity" && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Organization name *"><Input value={form.organization_name} onChange={(e) => setForm({ ...form, organization_name: e.target.value })} maxLength={180} /></Field>
+            <Field label="Registration number *"><Input value={form.registration_number} onChange={(e) => setForm({ ...form, registration_number: e.target.value })} maxLength={120} /></Field>
+            <Field label="Official website"><Input value={form.website_url} onChange={(e) => setForm({ ...form, website_url: e.target.value })} placeholder="https://example.org" maxLength={500} /></Field>
+            <Field label="Country *"><Input value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} maxLength={100} /></Field>
+          </div>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Contact person"><Input value={form.contact_name} onChange={(e) => setForm({ ...form, contact_name: e.target.value })} maxLength={120} /></Field>
+          <Field label="Contact phone"><Input value={form.contact_phone} onChange={(e) => setForm({ ...form, contact_phone: e.target.value })} maxLength={40} /></Field>
+        </div>
+        <Field label="Supporting document *">
+          <Input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" onChange={(e) => setDocument(e.target.files?.[0] ?? null)} />
+          <p className="text-xs text-muted-foreground mt-1">PDF, JPG, PNG or WebP · Maximum 8 MB · Stored in a private bucket.</p>
+          {document && <p className="text-xs text-muted-foreground">{document.name} · {(document.size / 1024 / 1024).toFixed(2)} MB</p>}
+        </Field>
+        <Field label="Additional details">
+          <Textarea rows={3} value={form.notes} maxLength={1000} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Explain what you are submitting or provide context for the reviewer." />
         </Field>
         <div className="flex justify-end">
-          <Button onClick={submit} disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Submit request"}</Button>
+          <Button onClick={() => void submit()} disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Submit for review"}</Button>
         </div>
       </div>
 
@@ -881,10 +953,11 @@ function VerificationSection() {
         ) : (
           <ul className="divide-y rounded-xl border">
             {requests.map((r) => (
-              <li key={r.id} className="flex items-center justify-between p-3 text-sm">
-                <div>
-                  <span className="capitalize font-medium">{r.kind}</span>
+              <li key={r.id} className="flex items-center justify-between gap-3 p-3 text-sm">
+                <div className="min-w-0">
+                  <span className="capitalize font-medium">{r.organization_name || r.kind}</span>
                   <span className="text-xs text-muted-foreground ml-2">{new Date(r.created_at).toLocaleDateString()}</span>
+                  {r.admin_notes && <p className="mt-1 text-xs text-muted-foreground">Reviewer: {r.admin_notes}</p>}
                 </div>
                 <Badge variant={r.status === "approved" ? "default" : r.status === "rejected" ? "destructive" : "secondary"}>{r.status}</Badge>
               </li>
