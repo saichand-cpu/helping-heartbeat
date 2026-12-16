@@ -223,8 +223,8 @@ function CreatePostPage() {
               <div className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-5 w-5 text-primary" /> Publishing access</div>
               <div className="mt-4 rounded-2xl bg-muted/60 p-4">
                 <div className="text-xs text-muted-foreground">Current account</div>
-                <div className="mt-1 text-lg font-semibold">{canPublish ? "Professional access active" : "Free account"}</div>
-                <div className="mt-1 text-xs text-muted-foreground">{canPublish ? "You can publish commercial opportunities." : "Commercial posts require a monthly plan."}</div>
+                <div className="mt-1 text-lg font-semibold">{!isPaid ? "Community access active" : canPublish ? "Eligible plan active" : "Free account"}</div>
+                <div className="mt-1 text-xs text-muted-foreground">{!isPaid ? "Community posts are always free." : canPublish ? "Your current plan includes this post category." : "Choose the plan designed for this type of post."}</div>
               </div>
               {isPaid && !canPublish && (
                 <div className="mt-4 rounded-2xl border border-primary/30 bg-primary/5 p-4">
