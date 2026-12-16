@@ -2495,43 +2495,61 @@ export type Database = {
       verification_requests: {
         Row: {
           admin_notes: string | null
+          contact_name: string | null
+          contact_phone: string | null
+          country: string | null
           created_at: string
           document_url: string | null
           id: string
           kind: string
           notes: string | null
+          organization_name: string | null
+          registration_number: string | null
           reviewed_at: string | null
           reviewed_by: string | null
           status: string
           updated_at: string
           user_id: string
+          website_url: string | null
         }
         ComputedFields: never
         Insert: {
           admin_notes?: string | null
+          contact_name?: string | null
+          contact_phone?: string | null
+          country?: string | null
           created_at?: string
           document_url?: string | null
           id?: string
           kind: string
           notes?: string | null
+          organization_name?: string | null
+          registration_number?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: string
           updated_at?: string
           user_id: string
+          website_url?: string | null
         }
         Update: {
           admin_notes?: string | null
+          contact_name?: string | null
+          contact_phone?: string | null
+          country?: string | null
           created_at?: string
           document_url?: string | null
           id?: string
           kind?: string
           notes?: string | null
+          organization_name?: string | null
+          registration_number?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: string
           updated_at?: string
           user_id?: string
+          website_url?: string | null
         }
         Relationships: []
       }
@@ -2590,18 +2608,6 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      can_view_follow_list: {
-        Args: { _owner: string; _viewer: string; _which: string }
-        Returns: boolean
-      }
-      can_view_post: {
-        Args: { _post_id: string; _user_id: string }
-        Returns: boolean
-      }
-      can_view_profile: {
-        Args: { _owner: string; _viewer: string }
-        Returns: boolean
-      }
       consume_humi_chat_request: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -2631,27 +2637,10 @@ export type Database = {
         }
       }
       gen_ref_code: { Args: { _prefix: string }; Returns: string }
-      has_role: {
-        Args: {
-          _role: Database["public"]["Enums"]["app_role"]
-          _user_id: string
-        }
-        Returns: boolean
-      }
-      is_group_admin: {
-        Args: { _group_id: string; _user_id: string }
-        Returns: boolean
-      }
-      is_group_member: {
-        Args: { _group_id: string; _user_id: string }
-        Returns: boolean
-      }
       respond_to_help_offer: {
         Args: { p_decision: string; p_offer_id: string }
         Returns: Json
       }
-      show_limit: { Args: Record<PropertyKey, never>; Returns: number }
-      show_trgm: { Args: { "": string }; Returns: string[] }
     }
     Enums: {
       app_role: "admin" | "user"
