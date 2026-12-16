@@ -886,8 +886,29 @@ type PaymentRow = {
   created_at: string;
 };
 
+type SubscriptionRow = {
+  id: string;
+  user_id: string;
+  plan_id: string | null;
+  plan_name: string;
+  tier: string;
+  status: string;
+  expires_at: string;
+};
+
+type RefundRow = {
+  id: string;
+  amount: number;
+  status: string;
+  created_at: string;
+  razorpay_refund_id: string | null;
+};
+
 function RevenuePanel() {
   const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const [subscriptions, setSubscriptions] = useState<SubscriptionRow[]>([]);
+  const [refunds, setRefunds] = useState<RefundRow[]>([]);
+  const [planPrices, setPlanPrices] = useState<Record<string, number>>({});
   const [profiles, setProfiles] = useState<Record<string, { full_name: string; avatar_url: string | null }>>({});
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "paid" | "created" | "failed" | "cancelled">("all");
@@ -895,13 +916,28 @@ function RevenuePanel() {
 
   const load = async () => {
     setLoading(true);
-    const { data } = await supabase
-      .from("payments")
-      .select("id, user_id, razorpay_order_id, razorpay_payment_id, amount, currency, status, plan_name, created_at")
-      .order("created_at", { ascending: false })
-      .limit(500);
-    const rows = (data ?? []) as PaymentRow[];
+    const [paymentResult, subscriptionResult, refundResult, planResult] = await Promise.all([
+      supabase.from("payments")
+        .select("id, user_id, razorpay_order_id, razorpay_payment_id, amount, currency, status, plan_name, created_at")
+        .order("created_at", { ascending: false }).limit(500),
+      supabase.from("subscriptions")
+        .select("id, user_id, plan_id, plan_name, tier, status, expires_at")
+        .order("created_at", { ascending: false }).limit(1000),
+      supabase.from("refunds")
+        .select("id, amount, status, created_at, razorpay_refund_id")
+        .order("created_at", { ascending: false }).limit(500),
+      supabase.from("premium_plans").select("id, price_cents"),
+    ]);
+    if (paymentResult.error) toast.error("Could not load payment ledger: " + paymentResult.error.message);
+    if (subscriptionResult.error) toast.error("Could not load subscriptions: " + subscriptionResult.error.message);
+    if (refundResult.error) toast.error("Could not load refunds: " + refundResult.error.message);
+    const rows = (paymentResult.data ?? []) as PaymentRow[];
+    const subs = (subscriptionResult.data ?? []) as SubscriptionRow[];
+    const refundRows = (refundResult.data ?? []) as RefundRow[];
     setPayments(rows);
+    setSubscriptions(subs);
+    setRefunds(refundRows);
+    setPlanPrices(Object.fromEntries((planResult.data ?? []).map((p) => [p.id, p.price_cents])));
     const ids = Array.from(new Set(rows.map((r) => r.user_id)));
     if (ids.length) {
       const { data: profs } = await supabase.from("profiles").select("id, full_name, avatar_url").in("id", ids);
@@ -924,9 +960,13 @@ function RevenuePanel() {
   const monthlyPaid = paid.filter((p) => new Date(p.created_at) >= monthStart);
   const totalRevenue = paid.reduce((s, p) => s + p.amount, 0) / 100;
   const monthlyRevenue = monthlyPaid.reduce((s, p) => s + p.amount, 0) / 100;
-  const proSubs = new Set(paid.filter((p) => /pro/i.test(p.plan_name)).map((p) => p.user_id)).size;
-  const ngoSubs = new Set(paid.filter((p) => /ngo/i.test(p.plan_name)).map((p) => p.user_id)).size;
-  const totalSubs = proSubs + ngoSubs;
+  const activeSubs = subscriptions.filter((s) => s.status === "active" && new Date(s.expires_at).getTime() > now.getTime());
+  const proSubs = activeSubs.filter((s) => /pro/i.test(s.tier) || /pro/i.test(s.plan_name)).length;
+  const ngoSubs = activeSubs.filter((s) => /ngo/i.test(s.tier) || /ngo/i.test(s.plan_name)).length;
+  const totalSubs = activeSubs.length;
+  const mrr = activeSubs.reduce((sum, s) => sum + (s.plan_id ? planPrices[s.plan_id] ?? 0 : 0), 0) / 100;
+  const refunded = refunds.filter((r) => r.status === "processed").reduce((sum, r) => sum + r.amount, 0) / 100;
+  const pendingRefunds = refunds.filter((r) => ["created", "pending", "processing"].includes(r.status)).length;
   const failedCount = payments.filter((p) => p.status === "failed").length;
 
   const filtered = payments.filter((p) => {
@@ -965,17 +1005,19 @@ function RevenuePanel() {
   };
 
   const stats = [
-    { label: "Total Revenue", value: `₹${totalRevenue.toLocaleString("en-IN")}`, tone: "from-emerald-400 to-teal-500" },
+    { label: "Gross Collected", value: `₹${totalRevenue.toLocaleString("en-IN")}`, tone: "from-emerald-400 to-teal-500" },
     { label: "This Month", value: `₹${monthlyRevenue.toLocaleString("en-IN")}`, tone: "from-blue-400 to-indigo-500" },
-    { label: "Total Subscribers", value: totalSubs, tone: "from-violet-400 to-fuchsia-500" },
+    { label: "Active Subscriptions", value: totalSubs, tone: "from-violet-400 to-fuchsia-500" },
+    { label: "Monthly Recurring Revenue", value: `₹${mrr.toLocaleString("en-IN")}`, tone: "from-cyan-400 to-blue-500" },
     { label: "Pro Subscribers", value: proSubs, tone: "from-amber-400 to-orange-500" },
     { label: "NGO Subscribers", value: ngoSubs, tone: "from-emerald-400 to-green-500" },
+    { label: "Refunded", value: `₹${refunded.toLocaleString("en-IN")}`, tone: "from-orange-400 to-rose-500" },
     { label: "Failed Payments", value: failedCount, tone: "from-rose-400 to-red-500" },
   ];
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-4 gap-3">
         {stats.map((s) => (
           <div key={s.label} className="relative rounded-2xl border border-border bg-card p-4 overflow-hidden">
             <div className={`absolute -top-6 -right-6 h-16 w-16 rounded-full bg-gradient-to-br ${s.tone} opacity-20 blur-2xl`} />
