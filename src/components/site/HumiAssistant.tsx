@@ -28,7 +28,7 @@ function splitHumiActions(raw: string): { content: string; actions: HumiAction[]
   const tail = raw.slice(index + ACTIONS_DELIMITER.length).trim().replace(/^```(json)?|```$/g, "").trim();
   try {
     const parsed = JSON.parse(tail);
-    const allowed = new Set(["create_request", "create_post", "emergency_request", "find_helpers", "find_ngos", "open_feed", "open_messages", "open_leaderboard", "prompt"]);
+    const allowed = new Set(["create_request", "create_post", "open_request_composer", "open_post_composer", "emergency_request", "find_helpers", "find_ngos", "open_feed", "open_messages", "open_leaderboard", "prompt"]);
     return { content, actions: Array.isArray(parsed) ? parsed.filter((a) => a && allowed.has(a.kind) && typeof a.label === "string" && a.payload && typeof a.payload === "object").slice(0, 3) : [] };
   } catch {
     return { content: raw, actions: [] };
@@ -227,7 +227,25 @@ export function HumiAssistant() {
                 </div>
               )}
               {messages.map((m) => (
-                <MessageBubble key={m.id} msg={m} />
+                <MessageBubble key={m.id} msg={m} onAction={(action) => {
+                  const payload = action.payload ?? {};
+                  if (action.kind === "create_request" || action.kind === "emergency_request") {
+                    sessionStorage.setItem("humi:prefill:request", JSON.stringify({ title: payload.title ?? "", description: payload.description ?? "", category: payload.category ?? "other", urgency: action.kind === "emergency_request" ? "emergency" : payload.urgency ?? "normal" }));
+                    setOpen(false); void navigate({ to: "/requests/new" });
+                  } else if (action.kind === "create_post") {
+                    sessionStorage.setItem("humi:prefill:post", JSON.stringify({ sector: payload.sector ?? "announcement", title: payload.title ?? "", company: payload.company ?? "", location: payload.location ?? "", salary: payload.salary ?? "", details: payload.details ?? "", tags: payload.tags ? payload.tags.split(",").map((tag) => tag.trim()).filter(Boolean) : [] }));
+                    setOpen(false); void navigate({ to: "/create-post" });
+                  } else if (action.kind === "open_request_composer") {
+                    setOpen(false); void navigate({ to: "/requests/new" });
+                  } else if (action.kind === "open_post_composer") {
+                    setOpen(false); void navigate({ to: "/create-post" });
+                  } else if (action.kind === "find_helpers" || action.kind === "find_ngos") {
+                    sessionStorage.setItem("humi:prefill:search", payload.q ?? ""); setOpen(false); void navigate({ to: "/search" });
+                  } else if (action.kind === "open_feed") { setOpen(false); void navigate({ to: "/feed" }); }
+                  else if (action.kind === "open_messages") { setOpen(false); void navigate({ to: "/messages" }); }
+                  else if (action.kind === "open_leaderboard") { setOpen(false); void navigate({ to: "/leaderboard" }); }
+                  else if (action.kind === "prompt") { setInput(payload.text ?? action.label); }
+                }} />
               ))}
               {streaming && messages[messages.length - 1]?.role === "assistant" && messages[messages.length - 1]?.content === "" && (
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
