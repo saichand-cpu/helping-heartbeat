@@ -25,7 +25,7 @@ import { setPendingSend, takePendingSend } from "@/lib/humi-pending";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { SESSION_EXPIRED_MESSAGE, endExpiredSession } from "@/lib/supabase-session";
 
-const MAX_FILE_BYTES = 6 * 1024 * 1024;
+const MAX_FILE_BYTES = 1.2 * 1024 * 1024;
 
 type UiMessage = {
   id: string;
@@ -44,7 +44,7 @@ const STARTERS = [
 ];
 
 async function fileToAttachment(file: File): Promise<HumiAttachment> {
-  if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} is larger than 6MB`);
+  if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} is larger than 1.2MB. Please choose a smaller file.`);
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result));
@@ -331,8 +331,8 @@ export function HumiWorkspace({ threadId }: { threadId?: string }) {
   const onFiles = async (list: FileList | null) => {
     if (!list?.length) return;
     try {
-      const next = await Promise.all(Array.from(list).slice(0, 5).map(fileToAttachment));
-      setAttachments((prev) => [...prev, ...next].slice(0, 5));
+      const next = await Promise.all(Array.from(list).slice(0, 2).map(fileToAttachment));
+      setAttachments((prev) => [...prev, ...next].slice(0, 2));
     } catch (e) {
       toast.error((e as Error).message);
     }
