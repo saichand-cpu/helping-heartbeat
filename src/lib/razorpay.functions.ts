@@ -303,7 +303,7 @@ export const verifyRazorpaySubscription = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: sub, error: subLookupError } = await supabaseAdmin
       .from("subscriptions")
-      .select("id, user_id, plan_id, plan_name, tier, status, razorpay_subscription_id")
+      .select("id, user_id, plan_id, plan_name, tier, status, expires_at, razorpay_subscription_id")
       .eq("razorpay_subscription_id", data.razorpay_subscription_id)
       .maybeSingle();
     if (subLookupError) throw new Error("Could not verify subscription");
@@ -372,7 +372,7 @@ export const verifyRazorpaySubscription = createServerFn({ method: "POST" })
     const { error: profileUpdateError } = await supabaseAdmin.from("profiles").update({ premium_tier: sub.tier }).eq("id", context.userId);
     if (profileUpdateError) await log(null, context.userId, "subscription.profile_tier_update_failed", "warn", profileUpdateError.message);
     await log(null, context.userId, "subscription.verified", "info", "Recurring subscription verified", { subscription_id: data.razorpay_subscription_id, tier: sub.tier });
-    return { ok: true, already: sub.status === "active", tier: sub.tier, expires_at: expiresAt.toISOString() };
+    return { ok: true, already: sub.status === "active", tier: sub.tier, expires_at: effectiveExpiry.toISOString() };
   });
 
 export const cancelRazorpaySubscription = createServerFn({ method: "POST" })
