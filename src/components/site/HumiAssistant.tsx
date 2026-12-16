@@ -239,6 +239,10 @@ export function HumiAssistant() {
                     setOpen(false); void navigate({ to: "/requests/new" });
                   } else if (action.kind === "open_post_composer") {
                     setOpen(false); void navigate({ to: "/create-post" });
+                  } else if (action.kind === "open_request_composer") {
+                    setOpen(false); void navigate({ to: "/requests/new" });
+                  } else if (action.kind === "open_post_composer") {
+                    setOpen(false); void navigate({ to: "/create-post" });
                   } else if (action.kind === "find_helpers" || action.kind === "find_ngos") {
                     sessionStorage.setItem("humi:prefill:search", payload.q ?? ""); setOpen(false); void navigate({ to: "/search" });
                   } else if (action.kind === "open_feed") { setOpen(false); void navigate({ to: "/feed" }); }
