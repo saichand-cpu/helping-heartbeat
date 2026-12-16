@@ -90,6 +90,7 @@ export const Route = createFileRoute("/api/humi-chat")({
 
         const sb = createClient(supabaseUrl, supabaseKey, {
           auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+          global: { headers: { Authorization: `Bearer ${token}` } },
         });
         const { data: userData, error: userError } = await sb.auth.getUser(token);
         if (userError || !userData.user) {
