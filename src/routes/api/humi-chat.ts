@@ -96,6 +96,19 @@ export const Route = createFileRoute("/api/humi-chat")({
           return new Response("Authentication expired. Please sign in again.", { status: 401 });
         }
 
+        const { data: rateLimitRows, error: rateLimitError } = await sb.rpc("consume_humi_chat_request");
+        if (rateLimitError) {
+          console.error("[humi-chat] rate-limit check failed", rateLimitError.message);
+          return new Response("HUMI is temporarily unavailable. Please try again shortly.", { status: 503 });
+        }
+        const rateLimit = Array.isArray(rateLimitRows) ? rateLimitRows[0] : rateLimitRows;
+        if (!rateLimit?.allowed) {
+          return new Response("You have sent several messages in a short time. Please wait a moment and try again.", {
+            status: 429,
+            headers: { "Retry-After": String(rateLimit?.retry_after_seconds ?? 60), "Cache-Control": "no-store" },
+          });
+        }
+
         const contentLength = Number(request.headers.get("content-length") ?? "0");
         if (contentLength > 4_200_000) return new Response("Message is too large. Please use smaller attachments.", { status: 413 });
 
@@ -147,7 +160,11 @@ export const Route = createFileRoute("/api/humi-chat")({
         const system = [BASE_PROMPT, `Active mode: ${agent.name}. ${agent.prompt}`, emergency ? EMERGENCY_PROMPT : ""]
           .filter(Boolean)
           .join("\n\n");
-        const messages = incoming.map((m) => ({ role: m.role, content: contentForMessage(m) }));
+        const latestUserIndex = incoming.lastIndexOf(lastUser);
+        const messages = incoming.map((m, index) => ({
+          role: m.role,
+          content: contentForMessage(index === latestUserIndex ? m : { ...m, attachments: [] }),
+        }));
 
         // Prefer a project-scoped Gateway key; Vercel OIDC is the secure
         // default for linked Vercel deployments and never reaches the browser.
