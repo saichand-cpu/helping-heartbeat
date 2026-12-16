@@ -35,6 +35,8 @@ type Request = {
   status: string;
   created_at: string;
   requester_id: string;
+  budget: number | null;
+  deadline: string | null;
 };
 
 const CATEGORY_ICONS: Record<string, LucideIcon> = {
@@ -54,6 +56,7 @@ function RequestsBrowse() {
   const [items, setItems] = useState<Request[]>([]);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<string>("all");
+  const [urgency, setUrgency] = useState<string>("all");
   const [seg, setSeg] = useState<"all" | "ngo" | "business" | "personal">("all");
   const [loading, setLoading] = useState(true);
   const [meId, setMeId] = useState<string | null>(null);
@@ -80,7 +83,7 @@ function RequestsBrowse() {
     const { error } = await supabase.from("help_requests").delete().eq("id", confirmDel.id);
     setDeleting(false);
     if (error) return toast.error(error.message);
-    toast.success(confirmDel.admin ? "Request archived" : "Request removed");
+    toast.success(confirmDel.admin ? "Request deleted by admin" : "Request removed");
     setItems((prev) => prev.filter((x) => x.id !== confirmDel.id));
     setConfirmDel(null);
   };
@@ -144,6 +147,7 @@ function RequestsBrowse() {
 
   const filtered = items.filter((r) => {
     if (q && !(r.title.toLowerCase().includes(q.toLowerCase()) || r.description.toLowerCase().includes(q.toLowerCase()))) return false;
+    if (urgency !== "all" && r.urgency !== urgency) return false;
     if (seg !== "all") {
       const o = orgs[r.requester_id];
       const kind = pinKindFor(o?.account_type, o?.org_type);
@@ -171,7 +175,7 @@ function RequestsBrowse() {
             <Button className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"><Plus className="h-4 w-4 mr-1" /> New request</Button>
           </Link>
         </div>
-        <div className="mt-5 grid md:grid-cols-[1fr_220px] gap-3">
+        <div className="mt-5 grid md:grid-cols-[1fr_220px_190px] gap-3">
           <div className="relative">
             <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by title, skill, or keyword" className="pl-9 h-11" />
@@ -181,6 +185,16 @@ function RequestsBrowse() {
             <SelectContent>
               <SelectItem value="all">All categories</SelectItem>
               {Object.keys(CATEGORY_ICONS).map((c) => <SelectItem key={c} value={c}>{c.replace("_", " ")}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={urgency} onValueChange={setUrgency}>
+            <SelectTrigger className="h-11"><SelectValue placeholder="Urgency" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All urgency levels</SelectItem>
+              <SelectItem value="emergency">Emergency</SelectItem>
+              <SelectItem value="high">High priority</SelectItem>
+              <SelectItem value="normal">Normal</SelectItem>
+              <SelectItem value="low">Whenever possible</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -280,10 +294,16 @@ function RequestsBrowse() {
                 </div>
                 <h3 className="mt-4 font-semibold text-lg leading-snug">{r.title}</h3>
                 <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{r.description}</p>
-                <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1"><MapPin className="h-3 w-3" /> {r.location || "Anywhere"}</span>
                   <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {new Date(r.created_at).toLocaleDateString()}</span>
                 </div>
+                {(r.budget !== null || r.deadline) && (
+                  <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                    {typeof r.budget === "number" && r.budget > 0 && <span className="rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2.5 py-1">Budget · ₹{r.budget.toLocaleString("en-IN")}</span>}
+                    {r.deadline && <span className="rounded-full bg-muted text-muted-foreground px-2.5 py-1">Needed by · {new Date(r.deadline).toLocaleDateString()}</span>}
+                  </div>
+                )}
                 <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl border border-border bg-muted/50 p-2" onClick={(e) => e.stopPropagation()}>
                   <Button
                     onClick={(e) => {
@@ -328,11 +348,11 @@ function RequestsBrowse() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirmDel?.admin ? "Archive this request?" : "Remove this request?"}
+              {confirmDel?.admin ? "Delete this request?" : "Remove this request?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               Are you sure you want to remove <span className="font-semibold text-foreground">"{confirmDel?.title}"</span>?
-              This action cannot be undone.
+              This action permanently deletes the request and cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
