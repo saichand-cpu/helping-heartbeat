@@ -36,8 +36,9 @@ type UiMessage = {
 };
 
 const STARTERS = [
-  { icon: HeartHandshake, label: "Post a help request", text: "Help me write and post a help request on HumanLink." },
-  { icon: Users, label: "Find nearby helpers", text: "Find volunteers near me who can help this week." },
+  { icon: HeartHandshake, label: "Request help", text: "Help me create a clear help request. Ask only for details that are essential, then prepare a draft I can review." },
+  { icon: Newspaper, label: "Create a feed post", text: "Help me create a HumanLink feed post. Ask what I want to share, write a polished draft, and prepare it for my review." },
+  { icon: Users, label: "Find nearby helpers", text: "Help me find relevant helpers or NGOs for my situation and explain how to contact them." },
   { icon: Sparkles, label: "Plan my week", text: "Plan my week around my goals and give me a daily schedule." },
   { icon: Building2, label: "Grow my business", text: "Build a 30-day marketing plan for my small business." },
 ];
@@ -76,6 +77,7 @@ function splitActions(raw: string): { text: string; actions: HumiAction[] } {
 
 const ACTION_ICON: Record<string, typeof Sparkles> = {
   create_request: HeartHandshake,
+  create_post: Newspaper,
   emergency_request: ShieldAlert,
   find_helpers: Users,
   find_ngos: Building2,
@@ -384,6 +386,22 @@ export function HumiWorkspace({ threadId }: { threadId?: string }) {
           }),
         );
         await navigate({ to: "/requests/new" });
+        break;
+      }
+      case "create_post": {
+        sessionStorage.setItem(
+          "humi:prefill:post",
+          JSON.stringify({
+            sector: p.sector ?? "announcement",
+            title: p.title ?? "",
+            company: p.company ?? "",
+            location: p.location ?? "",
+            salary: p.salary ?? "",
+            details: p.details ?? "",
+            tags: p.tags ? p.tags.split(",").map((tag) => tag.trim()).filter(Boolean) : [],
+          }),
+        );
+        await navigate({ to: "/create-post" });
         break;
       }
       case "find_helpers":
