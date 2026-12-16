@@ -48,7 +48,7 @@ export function SubscriptionPanel() {
     const [{ data: subs }, { data: pays }] = await Promise.all([
       supabase
         .from("subscriptions")
-        .select("id, plan_name, tier, status, expires_at, cancelled_at, started_at, razorpay_subscription_id")
+        .select("id, plan_name, tier, status, expires_at, cancelled_at, started_at, razorpay_subscription_id, cancel_at_period_end")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
         .limit(1),
@@ -124,11 +124,11 @@ export function SubscriptionPanel() {
                   )}
                   <h3 className="text-2xl font-bold">{sub.plan_name}</h3>
                   <Badge variant={sub.cancelled_at ? "secondary" : "default"} className="ml-1">
-                    {sub.cancelled_at ? "Cancels at period end" : "Active"}
+                    {sub.cancelled_at || sub.cancel_at_period_end ? "Cancels at period end" : "Active"}
                   </Badge>
                 </div>
                 <p className="text-sm text-muted-foreground mt-1">
-                  {sub.cancelled_at ? "Ends" : "Renews"} on{" "}
+                  {sub.cancelled_at || sub.cancel_at_period_end ? "Ends" : "Renews"} on{" "}
                   <span className="font-medium text-foreground">
                     {new Date(sub.expires_at).toLocaleDateString(undefined, {
                       day: "numeric",
@@ -153,7 +153,7 @@ export function SubscriptionPanel() {
                 <Button variant="outline" onClick={() => setOpenCheckout("business_pro")}>
                   Change plan
                 </Button>
-                {!sub?.cancelled_at && (
+                {!sub?.cancelled_at && !sub?.cancel_at_period_end && (
                   <Button variant="ghost" onClick={doCancel} disabled={cancelling}>
                     {cancelling ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4 mr-1" />}
                     Cancel
