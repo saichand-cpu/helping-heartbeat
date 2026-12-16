@@ -35,7 +35,7 @@ type Payment = {
 
 export function SubscriptionPanel() {
   const { user } = useAuth();
-  const cancel = useServerFn(cancelSubscription);\n  const cancelRazorpay = useServerFn(cancelRazorpaySubscription);
+  const cancel = useServerFn(cancelSubscription);\n  const cancelRazorpay = useServerFn(cancelRazorpaySubscription);\n  const cancelRazorpay = useServerFn(cancelRazorpaySubscription);
   const [sub, setSub] = useState<Subscription | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
