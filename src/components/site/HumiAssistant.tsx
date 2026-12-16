@@ -36,7 +36,7 @@ function splitHumiActions(raw: string): { content: string; actions: HumiAction[]
 }
 
 const STORAGE_KEY = "humi:chat:v1";
-const MAX_FILE_BYTES = 2 * 1024 * 1024; // Keep chat uploads within the serverless request budget
+const MAX_FILE_BYTES = 1.2 * 1024 * 1024; // Keep chat uploads within the serverless request budget
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -87,7 +87,7 @@ export function HumiAssistant() {
     for (const f of files.slice(0, 2)) {
       try {
         const att = await fileToAttachment(f);
-        setAttachments((prev) => [...prev, att]);
+        setAttachments((prev) => [...prev, att].slice(0, 2));
       } catch (err) {
         toast.error((err as Error).message);
       }
@@ -259,7 +259,7 @@ export function HumiAssistant() {
 
             {/* Composer */}
             <div className="border-t border-border p-3 flex items-end gap-2">
-              <input ref={fileRef} type="file" multiple hidden accept="image/*,application/pdf,.txt,.md,.docx" onChange={pickFiles} />
+              <input ref={fileRef} type="file" multiple hidden accept="image/*,application/pdf,text/plain,text/markdown,application/json" onChange={pickFiles} />
               <input ref={cameraRef} type="file" hidden accept="image/*" capture="environment" onChange={pickFiles} />
               <Button type="button" variant="ghost" size="icon" onClick={() => fileRef.current?.click()} aria-label="Attach file">
                 <Paperclip className="h-4 w-4" />
