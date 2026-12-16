@@ -126,14 +126,46 @@ export const verifyRazorpayPayment = createServerFn({ method: "POST" })
         throw new Error("Could not verify subscription activation");
       }
       if (existingSubscription) {
+        const { error: tierRepairError } = await supabaseAdmin
+          .from("profiles")
+          .update({ premium_tier: existingSubscription.tier })
+          .eq("id", userId);
+        if (tierRepairError) {
+          await log(payment.id, userId, "subscription.recovery_tier_failed", "error", tierRepairError.message);
+          throw new Error("Subscription is active, but account access needs reconciliation. Please retry or contact support.");
+        }
         return { ok: true, already: true, payment_id: payment.id, tier: existingSubscription.tier, expires_at: existingSubscription.expires_at };
       }
       await log(payment.id, userId, "subscription.recovery", "warn", "Payment was already marked paid but subscription was missing; retrying activation");
     }
     if (!ok) {
-      await supabaseAdmin.from("payments").update({ status: "failed", razorpay_payment_id: data.razorpay_payment_id }).eq("id", payment.id);
       await log(payment.id, userId, "verify.failed", "warn", "Payment signature verification failed");
       throw new Error("Payment verification failed");
+    }
+
+    // A checkout signature proves the callback came from Razorpay, but the
+    // backend must independently confirm capture, order, amount and currency.
+    const keyId = process.env.RAZORPAY_KEY_ID;
+    if (!keyId) throw new Error("Razorpay is not configured");
+    const razorpayPayment = await razorpayRequest(
+      `payments/${encodeURIComponent(data.razorpay_payment_id)}`,
+      "GET",
+      keyId,
+      keySecret,
+    );
+    if (
+      razorpayPayment?.status !== "captured" ||
+      razorpayPayment?.order_id !== data.razorpay_order_id ||
+      razorpayPayment?.amount !== payment.amount ||
+      razorpayPayment?.currency !== payment.currency
+    ) {
+      await log(payment.id, userId, "verify.capture_mismatch", "error", "Razorpay payment did not match the stored order", {
+        payment_status: razorpayPayment?.status,
+        order_match: razorpayPayment?.order_id === data.razorpay_order_id,
+        amount_match: razorpayPayment?.amount === payment.amount,
+        currency_match: razorpayPayment?.currency === payment.currency,
+      });
+      throw new Error("Razorpay has not confirmed the correct captured payment for this order");
     }
 
     const { error: paidErr } = await supabaseAdmin.from("payments").update({ status: "paid", razorpay_payment_id: data.razorpay_payment_id, razorpay_signature: data.razorpay_signature, verified_at: new Date().toISOString() }).eq("id", payment.id).neq("status", "paid");
@@ -156,10 +188,33 @@ export const verifyRazorpayPayment = createServerFn({ method: "POST" })
     const expiresAt = new Date(); expiresAt.setMonth(expiresAt.getMonth() + 1);
 
     const { error: supersedeErr } = await supabaseAdmin.from("subscriptions").update({ status: "superseded" }).eq("user_id", userId).eq("status", "active");
-    if (supersedeErr) await log(payment.id, userId, "subscription.supersede_failed", "warn", supersedeErr.message);
+    if (supersedeErr) {
+      await log(payment.id, userId, "subscription.supersede_failed", "error", supersedeErr.message);
+      throw new Error("Payment was captured, but the previous subscription could not be safely replaced. Please retry or contact support.");
+    }
 
     const { error: subErr } = await supabaseAdmin.from("subscriptions").insert({ user_id: userId, plan_id: payment.plan_id, plan_name: payment.plan_name, tier, status: "active", payment_id: payment.id, expires_at: expiresAt.toISOString() });
-    if (subErr) { await log(payment.id, userId, "subscription.create_failed", "error", subErr.message); throw new Error("Payment succeeded but subscription activation failed. Please contact support."); }
+    if (subErr) {
+      // The unique payment_id index makes concurrent verification idempotent.
+      if ((subErr as { code?: string }).code === "23505") {
+        const { data: recovered } = await supabaseAdmin
+          .from("subscriptions")
+          .select("tier, expires_at")
+          .eq("payment_id", payment.id)
+          .maybeSingle();
+        if (recovered) {
+          const { error: recoveredTierError } = await supabaseAdmin
+            .from("profiles")
+            .update({ premium_tier: recovered.tier })
+            .eq("id", userId);
+          if (!recoveredTierError) {
+            return { ok: true, already: true, payment_id: payment.id, tier: recovered.tier, expires_at: recovered.expires_at };
+          }
+        }
+      }
+      await log(payment.id, userId, "subscription.create_failed", "error", subErr.message);
+      throw new Error("Payment succeeded but subscription activation failed. Please retry or contact HumanLink support.");
+    }
 
     const { error: profileTierErr } = await supabaseAdmin.from("profiles").update({ premium_tier: tier }).eq("id", userId);
     if (profileTierErr) await log(payment.id, userId, "profile.tier_update_failed", "warn", profileTierErr.message, { tier });
