@@ -6,8 +6,9 @@ const HUMANLINK_ALL_USERS_TOPIC = "humanlink-all-users";
 let nativeReady = false;
 let registeredToken = "";
 
-async function registerToken(token: string, accessToken: string) {
-  if (!token || !accessToken || token === registeredToken) return;
+async function registerToken(token: string, accessToken: string, userId: string) {
+  const registrationKey = `${userId}:${token}`;
+  if (!token || !accessToken || !userId || registrationKey === registeredToken) return;
 
   const response = await fetch("/api/register-push-token", {
     method: "POST",
@@ -25,10 +26,10 @@ async function registerToken(token: string, accessToken: string) {
     throw new Error(`Push token registration failed (${response.status})`);
   }
 
-  registeredToken = token;
+  registeredToken = registrationKey;
 }
 
-export async function initializeMobilePushNotifications(accessToken?: string) {
+export async function initializeMobilePushNotifications(accessToken?: string, userId?: string) {
   if (!Capacitor.isNativePlatform()) return;
 
   try {
@@ -55,8 +56,8 @@ export async function initializeMobilePushNotifications(accessToken?: string) {
     }
 
     const { token } = await FirebaseMessaging.getToken();
-    if (accessToken && token) {
-      await registerToken(token, accessToken);
+    if (accessToken && userId && token) {
+      await registerToken(token, accessToken, userId);
     }
   } catch (error) {
     console.warn("HumanLink mobile push initialization failed", error);
