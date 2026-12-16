@@ -237,6 +237,7 @@ function AccountSection() {
     setSaving(false);
     if (error || privError) return toast.error((error ?? privError)!.message);
     toast.success("Profile saved");
+    window.dispatchEvent(new CustomEvent("humanlink-language-changed", { detail: form.preferred_language }));
   };
 
   if (loading) return <SkeletonBlock />;
@@ -755,6 +756,7 @@ function PreferencesSection() {
     setSaving(false);
     if (error || privError) return toast.error((error ?? privError)!.message);
     toast.success("Preferences saved");
+    window.dispatchEvent(new CustomEvent("humanlink-language-changed", { detail: form.preferred_language }));
   };
 
   if (loading) return <SkeletonBlock />;
