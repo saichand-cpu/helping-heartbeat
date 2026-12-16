@@ -162,11 +162,8 @@ export const verifyRazorpayPayment = createServerFn({ method: "POST" })
     const { error: profileTierErr } = await supabaseAdmin.from("profiles").update({ premium_tier: tier }).eq("id", userId);
     if (profileTierErr) await log(payment.id, userId, "profile.tier_update_failed", "warn", profileTierErr.message, { tier });
 
-    if (payment.plan_id) {
-      const { error: rpcErr } = await context.supabase.rpc("activate_premium" as never, { _plan_id: payment.plan_id } as never);
-      if (rpcErr) await log(payment.id, userId, "activate.rpc_failed", "warn", rpcErr.message);
-    }
-
+    // Premium access is granted above only after the Razorpay signature is verified.
+    // Do not call the legacy client-executable SECURITY DEFINER activation RPC.
     const { error: notificationErr } = await supabaseAdmin.from("notifications").insert({ user_id: userId, kind: "payment", title: `${payment.plan_name} activated`, body: `Your subscription is active until ${expiresAt.toDateString()}.`, link: "/settings" });
     if (notificationErr) await log(payment.id, userId, "notification.failed", "warn", notificationErr.message);
 
