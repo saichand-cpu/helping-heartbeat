@@ -81,6 +81,7 @@ const ACTION_ICON: Record<string, typeof Sparkles> = {
   create_post: Newspaper,
   open_post_composer: Newspaper,
   open_request_composer: HeartHandshake,
+  open_support: ShieldAlert,
   emergency_request: ShieldAlert,
   find_helpers: Users,
   find_ngos: Building2,
@@ -412,6 +413,9 @@ export function HumiWorkspace({ threadId }: { threadId?: string }) {
         break;
       case "open_post_composer":
         await navigate({ to: "/create-post" });
+        break;
+      case "open_support":
+        await navigate({ to: "/report-and-grievance" });
         break;
       case "find_helpers":
       case "find_ngos": {
