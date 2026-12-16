@@ -387,6 +387,9 @@ export function HumiWorkspace({ threadId }: { threadId?: string }) {
             description: p.description ?? "",
             category: p.category ?? "other",
             urgency: a.kind === "emergency_request" ? "emergency" : (p.urgency ?? "normal"),
+            location: p.location ?? "",
+            budget: p.budget ?? "",
+            deadline: p.deadline ?? "",
           }),
         );
         await navigate({ to: "/requests/new" });
