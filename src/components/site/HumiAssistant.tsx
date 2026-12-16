@@ -56,6 +56,7 @@ async function fileToAttachment(file: File): Promise<Attachment> {
 }
 
 export function HumiAssistant() {
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
