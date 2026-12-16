@@ -801,22 +801,16 @@ function VerificationPanel() {
 
   const review = async (row: VerificationRow, status: "approved" | "rejected") => {
     setBusyId(row.id);
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) {
-      setBusyId(null);
-      return toast.error("Admin session expired. Sign in again.");
-    }
     const adminNote = (notes[row.id] ?? "").trim();
     if (status === "rejected" && !adminNote) {
       setBusyId(null);
       return toast.error("Add a short reason before rejecting a request.");
     }
-    const { error } = await supabase.from("verification_requests").update({
-      status,
-      admin_notes: adminNote || null,
-      reviewed_by: auth.user.id,
-      reviewed_at: new Date().toISOString(),
-    }).eq("id", row.id).eq("status", "pending");
+    const { error } = await supabase.rpc("review_organization_verification", {
+      _request_id: row.id,
+      _decision: status,
+      _admin_notes: adminNote || null,
+    });
     setBusyId(null);
     if (error) return toast.error(error.message);
     toast.success(status === "approved" ? "Verification approved" : "Verification rejected");
