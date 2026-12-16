@@ -45,7 +45,14 @@ export const Route = createFileRoute("/api/razorpay-webhook")({
         const currentStart = entity?.current_start ? new Date(entity.current_start * 1000).toISOString() : null;
         const currentEnd = entity?.current_end ? new Date(entity.current_end * 1000).toISOString() : null;
 
-        if (["subscription.activated", "subscription.authenticated", "subscription.charged", "subscription.resumed"].includes(event)) {
+        if (event === "subscription.authenticated") {
+          // Authorization alone is not proof of a successful subscription charge.
+          // Keep access locked until Razorpay confirms activation/charge.
+          const update: Record<string, unknown> = { status: "authenticated" };
+          if (currentStart) update.current_period_start = currentStart;
+          if (currentEnd) { update.current_period_end = currentEnd; update.expires_at = currentEnd; }
+          await supabase.from("subscriptions").update(update).eq("id", sub.id);
+        } else if (["subscription.activated", "subscription.charged", "subscription.resumed"].includes(event)) {
           const update: Record<string, unknown> = { status: "active", cancel_at_period_end: false };
           if (currentStart) update.current_period_start = currentStart;
           if (currentEnd) { update.current_period_end = currentEnd; update.expires_at = currentEnd; }
