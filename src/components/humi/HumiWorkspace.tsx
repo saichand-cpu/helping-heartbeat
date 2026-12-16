@@ -37,7 +37,7 @@ type UiMessage = {
 
 const STARTERS = [
   { icon: HeartHandshake, label: "Request help", text: "Help me create a clear help request. Ask only for details that are essential, then prepare a draft I can review." },
-  { icon: Newspaper, label: "Create a feed post", text: "Help me create a HumanLink feed post. Ask what I want to share, write a polished draft, and prepare it for my review." },
+  { icon: Newspaper, label: "Create a feed post", text: "Help me create a HumanLink feed post. Ask what I want to share, write a polished draft, and prepare it for my review." },\n  { icon: Sparkles, label: "How do I post?", text: "Explain how to publish on HumanLink and give me a button to open the post composer." },
   { icon: Users, label: "Find nearby helpers", text: "Help me find relevant helpers or NGOs for my situation and explain how to contact them." },
   { icon: Sparkles, label: "Plan my week", text: "Plan my week around my goals and give me a daily schedule." },
   { icon: Building2, label: "Grow my business", text: "Build a 30-day marketing plan for my small business." },
