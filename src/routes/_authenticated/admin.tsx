@@ -621,7 +621,7 @@ function ReportsPanel() {
       .select("id, reporter_id, reported_user_id, reason, description, status, created_at")
       .order("created_at", { ascending: false })
       .limit(200);
-    if (filter === "pending") q = q.eq("status", "pending");
+    if (filter === "pending") q = q.in("status", ["pending", "open"]);
     const { data } = await q;
     const list = (data ?? []) as ReportRow[];
     const ids = Array.from(new Set(list.flatMap((r) => [r.reporter_id, r.reported_user_id])));
@@ -654,16 +654,15 @@ function ReportsPanel() {
     load();
   };
 
-  const setSuspended = async (userId: string, suspended: boolean) => {
-    const { error } = await supabase
-      .from("profiles")
-      .update({
-        suspended,
-        suspended_at: suspended ? new Date().toISOString() : null,
-      })
-      .eq("id", userId);
+  const setSuspended = async (userId: string, suspended: boolean, reportId: string, reason: string) => {
+    const { error } = await supabase.rpc("moderate_reported_user", {
+      _target_user_id: userId,
+      _report_id: reportId,
+      _suspend: suspended,
+      _reason: reason,
+    });
     if (error) return toast.error(error.message);
-    toast.success(suspended ? "User suspended" : "User restored");
+    toast.success(suspended ? "User suspended and action audited" : "User restored and action audited");
     load();
   };
 
@@ -717,11 +716,11 @@ function ReportsPanel() {
                   </>
                 )}
                 {r.reported?.suspended ? (
-                  <Button size="sm" variant="outline" onClick={() => setSuspended(r.reported_user_id, false)}>
+                  <Button size="sm" variant="outline" onClick={() => setSuspended(r.reported_user_id, false, r.id, r.reason)}>
                     <ShieldOff className="h-3 w-3 mr-1" /> Restore user
                   </Button>
                 ) : (
-                  <Button size="sm" variant="destructive" onClick={() => setSuspended(r.reported_user_id, true)}>
+                  <Button size="sm" variant="destructive" onClick={() => setSuspended(r.reported_user_id, true, r.id, r.reason)}>
                     <Ban className="h-3 w-3 mr-1" /> Suspend user
                   </Button>
                 )}
