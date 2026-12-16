@@ -871,7 +871,7 @@ function VerificationPanel() {
 type PaymentRow = {
   id: string;
   user_id: string;
-  razorpay_order_id: string;
+  razorpay_order_id: string | null;
   razorpay_payment_id: string | null;
   amount: number;
   currency: string;
@@ -983,7 +983,7 @@ function RevenuePanel() {
       p.plan_name,
       (p.amount / 100).toFixed(2),
       p.status,
-      p.razorpay_order_id,
+      p.razorpay_order_id ?? "",
       p.razorpay_payment_id ?? "",
     ]);
     const csv = [header, ...rows]
@@ -1081,7 +1081,7 @@ function RevenuePanel() {
                     </span>
                   </td>
                   <td className="p-3 text-xs font-mono text-muted-foreground">
-                    {p.razorpay_payment_id ?? p.razorpay_order_id}
+                    {p.razorpay_payment_id ?? p.razorpay_order_id ?? "—"}
                   </td>
                 </tr>
               ))
