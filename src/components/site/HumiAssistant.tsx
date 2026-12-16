@@ -212,7 +212,8 @@ export function HumiAssistant() {
                   <div className="grid gap-2 text-left">
                     {[
                       "Help me write a kind request for groceries this week",
-                      "Summarize this medical report for me",
+                      "How do I post a help request on HumanLink?",
+                      "How do I create a post on HumanLink?",
                       "What can I offer to help others with my skills?",
                     ].map((s) => (
                       <button
