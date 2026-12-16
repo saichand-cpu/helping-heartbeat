@@ -153,6 +153,7 @@ export type HumiActionKind =
   | "create_post"
   | "open_post_composer"
   | "open_request_composer"
+  | "open_support"
   | "emergency_request"
   | "find_helpers"
   | "find_ngos"
