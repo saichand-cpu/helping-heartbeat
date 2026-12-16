@@ -29,46 +29,59 @@ jobs:
       - name: Build web app
         run: npm run build
 
+      - name: Check native web entrypoint
+        id: mobile_assets
+        shell: bash
+        run: |
+          if [ -s .output/public/index.html ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Native packaging is not ready: .output/public/index.html was not generated."
+          fi
+
       - name: Add Android platform
+        if: ${{ steps.mobile_assets.outputs.ready == 'true' && env.GOOGLE_SERVICES_JSON_B64 != '' }}
         run: npx cap add android
 
       - name: Sync Capacitor
+        if: ${{ steps.mobile_assets.outputs.ready == 'true' && env.GOOGLE_SERVICES_JSON_B64 != '' }}
         run: npx cap sync android
 
       - name: Configure Firebase for Android
-        if: ${{ env.GOOGLE_SERVICES_JSON_B64 != '' }}
+        if: ${{ steps.mobile_assets.outputs.ready == 'true' && env.GOOGLE_SERVICES_JSON_B64 != '' }}
         run: |
           echo "$GOOGLE_SERVICES_JSON_B64" | base64 --decode > android/app/google-services.json
 
       - name: Verify Firebase configuration
-        if: ${{ env.GOOGLE_SERVICES_JSON_B64 != '' }}
+        if: ${{ steps.mobile_assets.outputs.ready == 'true' && env.GOOGLE_SERVICES_JSON_B64 != '' }}
         run: test -s android/app/google-services.json
 
       - name: Build debug APK
-        if: ${{ env.GOOGLE_SERVICES_JSON_B64 != '' }}
+        if: ${{ steps.mobile_assets.outputs.ready == 'true' && env.GOOGLE_SERVICES_JSON_B64 != '' }}
         working-directory: android
         run: ./gradlew assembleDebug
 
       - name: Upload debug APK
-        if: ${{ env.GOOGLE_SERVICES_JSON_B64 != '' }}
+        if: ${{ steps.mobile_assets.outputs.ready == 'true' && env.GOOGLE_SERVICES_JSON_B64 != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: humanlink-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Build release bundle
-        if: ${{ env.GOOGLE_SERVICES_JSON_B64 != '' }}
+        if: ${{ steps.mobile_assets.outputs.ready == 'true' && env.GOOGLE_SERVICES_JSON_B64 != '' }}
         working-directory: android
         run: ./gradlew bundleRelease
 
       - name: Upload release AAB
-        if: ${{ env.GOOGLE_SERVICES_JSON_B64 != '' }}
+        if: ${{ steps.mobile_assets.outputs.ready == 'true' && env.GOOGLE_SERVICES_JSON_B64 != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: humanlink-release-aab
           path: android/app/build/outputs/bundle/release/app-release.aab
 
-      - name: Firebase setup notice
-        if: ${{ env.GOOGLE_SERVICES_JSON_B64 == '' }}
+      - name: Native build setup notice
+        if: ${{ steps.mobile_assets.outputs.ready != 'true' || env.GOOGLE_SERVICES_JSON_B64 == '' }}
         run: |
-          echo "GOOGLE_SERVICES_JSON_B64 is not configured. Web build completed; Android/FCM build was intentionally skipped."
+          echo "Web build completed. APK/AAB packaging is skipped until a Capacitor-compatible index.html and Firebase Android configuration are available."
