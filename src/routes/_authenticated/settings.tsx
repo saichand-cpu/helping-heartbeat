@@ -26,6 +26,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { uploadFeedMedia } from "@/lib/upload";
+import { unregisterMobilePushNotifications } from "@/lib/mobile-push";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
@@ -374,6 +375,7 @@ function SecuritySection() {
   const deactivate = async () => {
     if (!user) return;
     await supabase.from("profiles").update({ deactivated_at: new Date().toISOString() }).eq("id", user.id);
+    await unregisterMobilePushNotifications();
     await supabase.auth.signOut();
     navigate({ to: "/auth" });
   };
@@ -388,6 +390,7 @@ function SecuritySection() {
       suspended_at: new Date().toISOString(),
     }).eq("id", user.id);
     if (error) return toast.error(error.message);
+    await unregisterMobilePushNotifications();
     await supabase.auth.signOut();
     toast.success("Account scheduled for deletion");
     navigate({ to: "/" });
@@ -972,6 +975,7 @@ function AppearanceSection() {
 function AboutSection() {
   const navigate = useNavigate();
   const signOut = async () => {
+    await unregisterMobilePushNotifications();
     await supabase.auth.signOut();
     navigate({ to: "/" });
   };
