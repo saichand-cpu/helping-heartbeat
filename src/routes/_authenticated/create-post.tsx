@@ -8,7 +8,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
-import { RazorpayCheckoutModal } from "@/components/site/RazorpayCheckoutModal";
+import { RazorpayCheckoutModal, type TierKey } from "@/components/site/RazorpayCheckoutModal";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/create-post")({
@@ -43,19 +43,53 @@ function CreatePostPage() {
 
   const current = useMemo(() => SECTORS.find((s) => s.key === sector)!, [sector]);
   const isPaid = current.paid;
-  const hasPro = premiumTier === "pro" || premiumTier === "business" || premiumTier === "professional";
-  const canPublish = !isPaid || hasPro;
+  const eligiblePostingTiers = sector === "job" || sector === "business"
+    ? ["pro", "business", "business_growth", "business_pro", "professional"]
+    : sector === "skill"
+      ? ["pro", "creator", "professional"]
+      : ["pro", "professional", "business", "business_growth", "business_pro"];
+  const canPublish = !isPaid || eligiblePostingTiers.includes(premiumTier ?? "");
+  const upgradeTier: TierKey = sector === "skill" ? "creator" : sector === "service" ? "professional" : "pro";
+  const upgradePlanName = sector === "skill" ? "Creator" : sector === "service" ? "Professional" : "HumanLink Pro";
+  const upgradePrice = sector === "skill" ? 99 : sector === "service" ? 149 : 599;
 
   useEffect(() => {
     if (!user) return;
     supabase
-      .from("profiles")
-      .select("premium_tier")
-      .eq("id", user.id)
+      .from("subscriptions")
+      .select("tier, expires_at")
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .gt("expires_at", new Date().toISOString())
+      .order("expires_at", { ascending: false })
+      .limit(1)
       .maybeSingle()
-      .then(({ data }) => setPremiumTier(data?.premium_tier ?? null))
+      .then(({ data }) => setPremiumTier(data?.tier ?? null))
       .finally(() => setLoadingPlan(false));
   }, [user]);
+
+  useEffect(() => {
+    const raw = sessionStorage.getItem("humi:prefill:post");
+    if (!raw) return;
+    sessionStorage.removeItem("humi:prefill:post");
+    try {
+      const draft = JSON.parse(raw) as Partial<{
+        sector: string; title: string; company: string; location: string;
+        salary: string; details: string; tags: string[];
+      }>;
+      const validSector = SECTORS.some((item) => item.key === draft.sector);
+      if (validSector) setSector(draft.sector as Sector);
+      if (draft.title) setTitle(draft.title.slice(0, 160));
+      if (draft.company) setCompany(draft.company.slice(0, 160));
+      if (draft.location) setLocation(draft.location.slice(0, 160));
+      if (draft.salary) setSalary(draft.salary.slice(0, 100));
+      if (draft.details) setDetails(draft.details.slice(0, 5000));
+      if (Array.isArray(draft.tags)) setTags(draft.tags.filter((tag) => typeof tag === "string").slice(0, 6));
+      toast.success("HUMI prepared a post draft. Review and edit it before publishing.");
+    } catch {
+      toast.error("The HUMI post draft could not be loaded. You can start a new post.");
+    }
+  }, []);
 
   const addTag = () => {
     const value = tagInput.trim().replace(/^#/, "");
@@ -94,7 +128,7 @@ function CreatePostPage() {
         post_type: "normal",
         visibility: "public",
         hashtags: tags.length ? tags : [sector],
-        is_announcement: isPaid,
+        is_announcement: sector === "announcement",
       });
       if (error) throw error;
       toast.success("Published successfully on HumanLink.");
@@ -146,7 +180,7 @@ function CreatePostPage() {
                           <div className="text-xs text-muted-foreground">{item.description}</div>
                         </div>
                       </div>
-                      {item.paid && <div className="mt-3 text-[11px] font-medium text-primary">Professional posting · ₹599/mo</div>}
+                      {item.paid && <div className="mt-3 text-[11px] font-medium text-primary">Included with eligible Creator, Professional or Business plans</div>}
                     </button>
                   );
                 })}
@@ -177,8 +211,8 @@ function CreatePostPage() {
             <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
               <Link to="/feed"><Button variant="ghost">Cancel</Button></Link>
               <Button size="lg" onClick={publish} disabled={publishing || loadingPlan} className="gap-2">
-                {isPaid && !hasPro ? <ShieldCheck className="h-4 w-4" /> : <Rocket className="h-4 w-4" />}
-                {isPaid && !hasPro ? "Unlock & Publish" : publishing ? "Publishing…" : "Publish on HumanLink"}
+                {isPaid && !canPublish ? <ShieldCheck className="h-4 w-4" /> : <Rocket className="h-4 w-4" />}
+                {isPaid && !canPublish ? "Unlock & Publish" : publishing ? "Publishing…" : "Publish on HumanLink"}
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
@@ -189,13 +223,13 @@ function CreatePostPage() {
               <div className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-5 w-5 text-primary" /> Publishing access</div>
               <div className="mt-4 rounded-2xl bg-muted/60 p-4">
                 <div className="text-xs text-muted-foreground">Current account</div>
-                <div className="mt-1 text-lg font-semibold">{hasPro ? "Professional access active" : "Free account"}</div>
-                <div className="mt-1 text-xs text-muted-foreground">{hasPro ? "You can publish commercial opportunities." : "Commercial posts require a monthly plan."}</div>
+                <div className="mt-1 text-lg font-semibold">{!isPaid ? "Community access active" : canPublish ? "Eligible plan active" : "Free account"}</div>
+                <div className="mt-1 text-xs text-muted-foreground">{!isPaid ? "Community posts are always free." : canPublish ? "Your current plan includes this post category." : "Choose the plan designed for this type of post."}</div>
               </div>
-              {isPaid && !hasPro && (
+              {isPaid && !canPublish && (
                 <div className="mt-4 rounded-2xl border border-primary/30 bg-primary/5 p-4">
-                  <div className="flex items-center gap-2 font-semibold"><Rocket className="h-4 w-4 text-primary" /> HumanLink Pro</div>
-                  <div className="mt-1 text-3xl font-bold">₹599<span className="text-sm font-medium text-muted-foreground">/month</span></div>
+                  <div className="flex items-center gap-2 font-semibold"><Rocket className="h-4 w-4 text-primary" /> HumanLink {upgradePlanName}</div>
+                  <div className="mt-1 text-3xl font-bold">₹{upgradePrice}<span className="text-sm font-medium text-muted-foreground">/month</span></div>
                   <ul className="mt-3 space-y-2 text-xs text-muted-foreground">
                     {["Job vacancies", "Business promotions", "Skill & service promotion", "Priority visibility"].map((x) => <li key={x} className="flex gap-2"><CheckCircle2 className="h-3.5 w-3.5 text-primary" />{x}</li>)}
                   </ul>
@@ -215,9 +249,9 @@ function CreatePostPage() {
         </div>
       </div>
 
-      <RazorpayCheckoutModal open={checkoutOpen} defaultTier="pro" onOpenChange={setCheckoutOpen} onSuccess={() => {
-        setPremiumTier("pro");
-        toast.success("Professional posting unlocked. You can publish now.");
+      <RazorpayCheckoutModal open={checkoutOpen} defaultTier={upgradeTier} onOpenChange={setCheckoutOpen} onSuccess={() => {
+        setPremiumTier(upgradeTier);
+        toast.success(`${upgradePlanName} access unlocked. You can publish now.`);
       }} />
     </div>
   );

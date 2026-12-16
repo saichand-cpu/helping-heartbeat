@@ -25,7 +25,7 @@ import { setPendingSend, takePendingSend } from "@/lib/humi-pending";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { SESSION_EXPIRED_MESSAGE, endExpiredSession } from "@/lib/supabase-session";
 
-const MAX_FILE_BYTES = 6 * 1024 * 1024;
+const MAX_FILE_BYTES = 1.2 * 1024 * 1024;
 
 type UiMessage = {
   id: string;
@@ -36,14 +36,16 @@ type UiMessage = {
 };
 
 const STARTERS = [
-  { icon: HeartHandshake, label: "Post a help request", text: "Help me write and post a help request on HumanLink." },
-  { icon: Users, label: "Find nearby helpers", text: "Find volunteers near me who can help this week." },
+  { icon: HeartHandshake, label: "Request help", text: "Help me create a clear help request. Ask only for details that are essential, then prepare a draft I can review." },
+  { icon: Newspaper, label: "Create a feed post", text: "Help me create a HumanLink feed post. Ask what I want to share, write a polished draft, and prepare it for my review." },
+  { icon: Sparkles, label: "How do I post?", text: "Explain how to publish on HumanLink and give me a button to open the post composer." },
+  { icon: Users, label: "Find nearby helpers", text: "Help me find relevant helpers or NGOs for my situation and explain how to contact them." },
   { icon: Sparkles, label: "Plan my week", text: "Plan my week around my goals and give me a daily schedule." },
   { icon: Building2, label: "Grow my business", text: "Build a 30-day marketing plan for my small business." },
 ];
 
 async function fileToAttachment(file: File): Promise<HumiAttachment> {
-  if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} is larger than 6MB`);
+  if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} is larger than 1.2MB. Please choose a smaller file.`);
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result));
@@ -76,6 +78,9 @@ function splitActions(raw: string): { text: string; actions: HumiAction[] } {
 
 const ACTION_ICON: Record<string, typeof Sparkles> = {
   create_request: HeartHandshake,
+  create_post: Newspaper,
+  open_post_composer: Newspaper,
+  open_request_composer: HeartHandshake,
   emergency_request: ShieldAlert,
   find_helpers: Users,
   find_ngos: Building2,
@@ -329,8 +334,8 @@ export function HumiWorkspace({ threadId }: { threadId?: string }) {
   const onFiles = async (list: FileList | null) => {
     if (!list?.length) return;
     try {
-      const next = await Promise.all(Array.from(list).slice(0, 5).map(fileToAttachment));
-      setAttachments((prev) => [...prev, ...next].slice(0, 5));
+      const next = await Promise.all(Array.from(list).slice(0, 2).map(fileToAttachment));
+      setAttachments((prev) => [...prev, ...next].slice(0, 2));
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -386,6 +391,28 @@ export function HumiWorkspace({ threadId }: { threadId?: string }) {
         await navigate({ to: "/requests/new" });
         break;
       }
+      case "create_post": {
+        sessionStorage.setItem(
+          "humi:prefill:post",
+          JSON.stringify({
+            sector: p.sector ?? "announcement",
+            title: p.title ?? "",
+            company: p.company ?? "",
+            location: p.location ?? "",
+            salary: p.salary ?? "",
+            details: p.details ?? "",
+            tags: p.tags ? p.tags.split(",").map((tag) => tag.trim()).filter(Boolean) : [],
+          }),
+        );
+        await navigate({ to: "/create-post" });
+        break;
+      }
+      case "open_request_composer":
+        await navigate({ to: "/requests/new" });
+        break;
+      case "open_post_composer":
+        await navigate({ to: "/create-post" });
+        break;
       case "find_helpers":
       case "find_ngos": {
         sessionStorage.setItem("humi:prefill:search", p.q ?? "");
@@ -674,7 +701,7 @@ export function HumiWorkspace({ threadId }: { threadId?: string }) {
               type="file"
               multiple
               hidden
-              accept="image/*,.pdf,.txt,.md,.csv,.doc,.docx"
+              accept="image/*,application/pdf,text/plain,text/markdown,text/csv,application/json"
               onChange={(e) => void onFiles(e.target.files)}
             />
             <Button variant="ghost" size="icon" aria-label="Attach files" className="rounded-xl" onClick={() => fileRef.current?.click()}>

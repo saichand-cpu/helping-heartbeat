@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { cancelSubscription } from "@/lib/razorpay.functions";
+import { cancelRazorpaySubscription, cancelSubscription } from "@/lib/razorpay.functions";
 import type { TierKey } from "@/components/site/RazorpayCheckoutModal";
 import { RazorpayCheckoutModal } from "./RazorpayCheckoutModal";
 import { toast } from "sonner";
@@ -20,6 +20,8 @@ type Subscription = {
   expires_at: string;
   cancelled_at: string | null;
   started_at: string;
+  razorpay_subscription_id: string | null;
+  cancel_at_period_end: boolean;
 };
 
 type Payment = {
@@ -36,6 +38,7 @@ type Payment = {
 export function SubscriptionPanel() {
   const { user } = useAuth();
   const cancel = useServerFn(cancelSubscription);
+  const cancelRazorpay = useServerFn(cancelRazorpaySubscription);
   const [sub, setSub] = useState<Subscription | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,7 +51,7 @@ export function SubscriptionPanel() {
     const [{ data: subs }, { data: pays }] = await Promise.all([
       supabase
         .from("subscriptions")
-        .select("id, plan_name, tier, status, expires_at, cancelled_at, started_at")
+        .select("id, plan_name, tier, status, expires_at, cancelled_at, started_at, razorpay_subscription_id, cancel_at_period_end")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
         .limit(1),
@@ -72,14 +75,18 @@ export function SubscriptionPanel() {
   }, [user?.id]);
 
   const isActive = sub?.status === "active" && new Date(sub.expires_at) > new Date();
-  const isGold = sub?.tier === "pro" || sub?.tier === "plus";
+  const isGold = ["pro", "plus", "creator", "professional", "business_growth", "business_pro", "csr"].includes(sub?.tier ?? "");
 
   const doCancel = async () => {
     if (!confirm("Cancel your subscription? Your benefits stay active until the current period ends.")) return;
     setCancelling(true);
     try {
-      await cancel();
-      toast.success("Subscription cancelled — benefits remain until expiry.");
+      if (sub?.razorpay_subscription_id) {
+        await cancelRazorpay({ data: { razorpay_subscription_id: sub.razorpay_subscription_id, cancel_at_period_end: true } });
+      } else {
+        await cancel();
+      }
+      toast.success("Subscription cancellation scheduled — benefits remain until expiry.");
       await load();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to cancel");
@@ -123,12 +130,12 @@ export function SubscriptionPanel() {
                     <HeartHandshake className="h-6 w-6 text-emerald-500" />
                   )}
                   <h3 className="text-2xl font-bold">{sub.plan_name}</h3>
-                  <Badge variant={sub.cancelled_at ? "secondary" : "default"} className="ml-1">
-                    {sub.cancelled_at ? "Cancels at period end" : "Active"}
+                  <Badge variant={sub.cancelled_at || sub.cancel_at_period_end ? "secondary" : "default"} className="ml-1">
+                    {sub.cancelled_at || sub.cancel_at_period_end ? "Cancels at period end" : "Active"}
                   </Badge>
                 </div>
                 <p className="text-sm text-muted-foreground mt-1">
-                  {sub.cancelled_at ? "Ends" : "Renews"} on{" "}
+                  {sub.cancelled_at || sub.cancel_at_period_end ? "Ends" : "Renews"} on{" "}
                   <span className="font-medium text-foreground">
                     {new Date(sub.expires_at).toLocaleDateString(undefined, {
                       day: "numeric",
@@ -150,10 +157,10 @@ export function SubscriptionPanel() {
           <div className="flex gap-2">
             {isActive ? (
               <>
-                <Button variant="outline" onClick={() => setOpenCheckout("business_pro")}>
+                <Button variant="outline" onClick={() => setOpenCheckout("pro")}>
                   Change plan
                 </Button>
-                {!sub?.cancelled_at && (
+                {!sub?.cancelled_at && !sub?.cancel_at_period_end && (
                   <Button variant="ghost" onClick={doCancel} disabled={cancelling}>
                     {cancelling ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4 mr-1" />}
                     Cancel
@@ -166,13 +173,19 @@ export function SubscriptionPanel() {
                   onClick={() => setOpenCheckout("ngo")}
                   className="bg-emerald-500 hover:bg-emerald-500/90 text-black border-0"
                 >
-                  <HeartHandshake className="h-4 w-4 mr-1" /> NGO · ₹199
+                  <HeartHandshake className="h-4 w-4 mr-1" /> NGO · ₹299
                 </Button>
                 <Button
                   onClick={() => setOpenCheckout("business")}
                   className="bg-primary hover:bg-primary/90 text-primary-foreground border-0 shadow-sm"
                 >
                   <Crown className="h-4 w-4 mr-1" /> Business · ₹299
+                </Button>
+                <Button
+                  onClick={() => setOpenCheckout("pro")}
+                  className="bg-amber-500 hover:bg-amber-500/90 text-black border-0"
+                >
+                  <Crown className="h-4 w-4 mr-1" /> Pro · ₹599
                 </Button>
               </>
             )}

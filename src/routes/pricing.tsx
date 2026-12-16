@@ -37,7 +37,8 @@ const PLANS: Plan[] = [
   { key: "creator", name: "Creator", price: 99, audience: "Creators & community voices", tagline: "Build your audience and share your work", perks: ["Creator profile tools", "Content insights", "Featured profile eligibility"], icon: Star, accent: "gold" },
   { key: "volunteer", name: "Volunteer Plus", price: 69, audience: "Volunteers", tagline: "Tools for people who give their time", perks: ["Volunteer skill profile", "Opportunity matching", "Activity insights"], icon: HeartHandshake, accent: "green" },
   { key: "professional", name: "Professional", price: 149, audience: "Independent professionals", tagline: "Get discovered for your skills and services", perks: ["Professional profile", "Service listing", "Priority discovery"], icon: BadgeCheck, accent: "blue" },
-  { key: "ngo", name: "NGO Partner", price: 199, audience: "NGOs & charities", tagline: "Coordinate your community impact", perks: ["NGO verification workflow", "Campaign tools", "Volunteer management"], icon: HeartHandshake, accent: "green" },
+  { key: "pro", name: "HumanLink Pro", price: 599, audience: "Individuals & professionals", tagline: "Premium presence and commercial publishing", perks: ["Gold Pro badge", "Commercial post publishing", "Priority visibility", "Profile and content insights"], icon: Crown, accent: "gold" },
+  { key: "ngo", name: "NGO Partner", price: 299, audience: "NGOs & charities", tagline: "Coordinate your community impact", perks: ["NGO verification workflow", "Campaign tools", "Volunteer management"], icon: HeartHandshake, accent: "green" },
   { key: "business", name: "Business Starter", price: 299, audience: "Small businesses", tagline: "Get your local business online", perks: ["Business profile", "Offers and listings", "Basic performance insights"], icon: BriefcaseBusiness, accent: "gold" },
   { key: "business_growth", name: "Business Growth", price: 599, audience: "Growing businesses", tagline: "Reach more relevant local customers", perks: ["Everything in Starter", "Promotion campaign tools", "Audience and click insights"], icon: BriefcaseBusiness, accent: "gold" },
   { key: "business_pro", name: "Business Pro", price: 999, audience: "Established businesses", tagline: "Advanced visibility and campaign operations", perks: ["Everything in Growth", "Multiple campaigns", "Advanced performance reports"], icon: Building2, accent: "gold" },
@@ -52,7 +53,7 @@ function Pricing() {
   const { tier, godMode } = usePremium();
   const [openTier, setOpenTier] = useState<TierKey | null>(null);
   const [audience, setAudience] = useState<"all" | "individuals" | "organisations">("all");
-  const individualKeys: TierKey[] = ["plus", "creator", "volunteer", "professional"];
+  const individualKeys: TierKey[] = ["plus", "creator", "volunteer", "professional", "pro"];
   const visiblePlans = PLANS.filter((plan) => audience === "all" || (audience === "individuals" ? individualKeys.includes(plan.key) : !individualKeys.includes(plan.key)));
   const choose = (selected: TierKey) => {
     if (!user) { navigate({ to: "/auth" }); return; }

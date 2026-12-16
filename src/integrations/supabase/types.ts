@@ -2258,56 +2258,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      activate_premium: {
-        Args: { _plan_id: string }
-        Returns: {
-          account_type: string
-          availability: string | null
-          avatar_url: string | null
-          bio: string | null
-          categories: string[] | null
-          city: string | null
-          cofounder_pitch: string | null
-          country: string | null
-          cover_url: string | null
-          created_at: string
-          deactivated_at: string | null
-          full_name: string
-          fundraising_link: string | null
-          id: string
-          incognito: boolean
-          interests: string[] | null
-          karma_points: number
-          languages: string[] | null
-          last_seen_at: string | null
-          location: string | null
-          onboarded: boolean
-          operational_hours: string | null
-          org_type: string | null
-          preferred_language: string | null
-          premium_tier: string | null
-          premium_until: string | null
-          profession: string | null
-          role: Database["public"]["Enums"]["user_role"]
-          search_radius: number | null
-          seeking_cofounder: boolean
-          skills: string[] | null
-          state: string | null
-          suspended: boolean
-          suspended_at: string | null
-          suspended_reason: string | null
-          updated_at: string
-          username: string | null
-          verified: boolean
-          website_url: string | null
-        }
-        SetofOptions: {
-          from: "*"
-          to: "profiles"
-          isOneToOne: true
-          isSetofReturn: false
-        }
-      }
       can_view_follow_list: {
         Args: { _owner: string; _viewer: string; _which: string }
         Returns: boolean
@@ -2361,7 +2311,11 @@ export type Database = {
         Args: { p_decision: string; p_offer_id: string }
         Returns: Json
       }
-      show_limit: { Args: never; Returns: number }
+      consume_humi_chat_request: {
+        Args: never
+        Returns: { allowed: boolean; retry_after_seconds: number }[]
+      }
+            show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
     }
     Enums: {

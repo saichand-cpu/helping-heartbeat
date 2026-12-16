@@ -15,7 +15,8 @@ const CANONICAL_PLANS = {
   creator: { name: "HumanLink Creator", price_cents: 9900 },
   volunteer: { name: "HumanLink Volunteer Plus", price_cents: 6900 },
   professional: { name: "HumanLink Professional", price_cents: 14900 },
-  ngo: { name: "HumanLink NGO", price_cents: 19900 },
+  pro: { name: "HumanLink Pro", price_cents: 59900 },
+  ngo: { name: "HumanLink NGO", price_cents: 29900 },
   business: { name: "HumanLink Business Starter", price_cents: 29900 },
   business_growth: { name: "HumanLink Business Growth", price_cents: 59900 },
   business_pro: { name: "HumanLink Business Pro", price_cents: 99900 },
@@ -106,7 +107,9 @@ export const verifyRazorpayPayment = createServerFn({ method: "POST" })
     const { userId } = context;
     const expected = createHmac("sha256", keySecret).update(`${data.razorpay_order_id}|${data.razorpay_payment_id}`).digest("hex");
     const given = data.razorpay_signature;
-    const ok = expected.length === given.length && timingSafeEqual(Buffer.from(expected, "utf8"), Buffer.from(given, "utf8"));
+    const expectedBytes = Buffer.from(expected, "utf8");
+    const givenBytes = Buffer.from(given, "utf8");
+    const ok = expectedBytes.length === givenBytes.length && timingSafeEqual(expectedBytes, givenBytes);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: payment, error: paymentErr } = await supabaseAdmin.from("payments").select("id, user_id, plan_id, plan_name, amount, currency, status").eq("razorpay_order_id", data.razorpay_order_id).maybeSingle();
     if (paymentErr) { await log(null, userId, "verify.lookup_failed", "error", paymentErr.message); throw new Error("Could not load payment record"); }
@@ -145,6 +148,7 @@ export const verifyRazorpayPayment = createServerFn({ method: "POST" })
       : nameLower.includes("business") ? "business"
       : nameLower.includes("ngo") ? "ngo"
       : nameLower.includes("professional") ? "professional"
+      : nameLower === "humanlink pro" ? "pro"
       : nameLower.includes("volunteer") ? "volunteer"
       : nameLower.includes("creator") ? "creator"
       : nameLower.includes("plus") ? "plus"
@@ -160,11 +164,8 @@ export const verifyRazorpayPayment = createServerFn({ method: "POST" })
     const { error: profileTierErr } = await supabaseAdmin.from("profiles").update({ premium_tier: tier }).eq("id", userId);
     if (profileTierErr) await log(payment.id, userId, "profile.tier_update_failed", "warn", profileTierErr.message, { tier });
 
-    if (payment.plan_id) {
-      const { error: rpcErr } = await context.supabase.rpc("activate_premium" as never, { _plan_id: payment.plan_id } as never);
-      if (rpcErr) await log(payment.id, userId, "activate.rpc_failed", "warn", rpcErr.message);
-    }
-
+    // Premium access is granted above only after the Razorpay signature is verified.
+    // Do not call the legacy client-executable SECURITY DEFINER activation RPC.
     const { error: notificationErr } = await supabaseAdmin.from("notifications").insert({ user_id: userId, kind: "payment", title: `${payment.plan_name} activated`, body: `Your subscription is active until ${expiresAt.toDateString()}.`, link: "/settings" });
     if (notificationErr) await log(payment.id, userId, "notification.failed", "warn", notificationErr.message);
 
@@ -295,57 +296,85 @@ export const verifyRazorpaySubscription = createServerFn({ method: "POST" })
     if (!keySecret) throw new Error("Razorpay is not configured");
     const expected = createHmac("sha256", keySecret).update(`${data.razorpay_payment_id}|${data.razorpay_subscription_id}`).digest("hex");
     const given = data.razorpay_signature;
-    const ok = expected.length === given.length && timingSafeEqual(Buffer.from(expected), Buffer.from(given));
+    const expectedBytes = Buffer.from(expected, "utf8");
+    const givenBytes = Buffer.from(given, "utf8");
+    const ok = expectedBytes.length === givenBytes.length && timingSafeEqual(expectedBytes, givenBytes);
     if (!ok) throw new Error("Subscription verification failed");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: sub } = await supabaseAdmin
+    const { data: sub, error: subLookupError } = await supabaseAdmin
       .from("subscriptions")
-      .select("id, user_id, plan_id, plan_name, tier, status, razorpay_subscription_id")
+      .select("id, user_id, plan_id, plan_name, tier, status, expires_at, razorpay_subscription_id")
       .eq("razorpay_subscription_id", data.razorpay_subscription_id)
       .maybeSingle();
+    if (subLookupError) throw new Error("Could not verify subscription");
     if (!sub || sub.user_id !== context.userId) throw new Error("Subscription not found");
+    if (!["created", "authenticated", "active"].includes(sub.status)) {
+      throw new Error("This subscription is no longer eligible for activation");
+    }
+
+    const { data: existingPayment, error: paymentLookupError } = await supabaseAdmin
+      .from("payments")
+      .select("id")
+      .eq("razorpay_payment_id", data.razorpay_payment_id)
+      .maybeSingle();
+    if (paymentLookupError) throw new Error("Could not verify the payment record");
 
     const now = new Date();
     const expiresAt = new Date(now);
     expiresAt.setMonth(expiresAt.getMonth() + 1);
-    // Replace a previous plan only after the new subscription signature is verified.
-    const { error: supersedeErr } = await supabaseAdmin
-      .from("subscriptions")
-      .update({ status: "superseded" })
-      .eq("user_id", context.userId)
-      .eq("status", "active")
-      .neq("id", sub.id);
-    if (supersedeErr) {
-      await log(null, context.userId, "subscription.supersede_failed", "warn", supersedeErr.message);
+    const effectiveExpiry = sub.status === "active" && sub.expires_at ? new Date(sub.expires_at) : expiresAt;
+    const { data: planRow, error: planLookupError } = await supabaseAdmin
+      .from("premium_plans")
+      .select("price_cents")
+      .eq("id", sub.plan_id)
+      .maybeSingle();
+    if (planLookupError || !planRow) throw new Error("The subscription plan could not be verified");
+
+    // Persist the verified charge before activating access. Retries can safely
+    // resume activation if the payment row already exists.
+    if (!existingPayment) {
+      const { error: paymentInsertError } = await supabaseAdmin.from("payments").insert({
+        user_id: context.userId,
+        razorpay_payment_id: data.razorpay_payment_id,
+        razorpay_subscription_id: data.razorpay_subscription_id,
+        amount: planRow.price_cents,
+        currency: "INR",
+        status: "paid",
+        plan_name: sub.plan_name,
+        plan_id: sub.plan_id,
+        razorpay_signature: data.razorpay_signature,
+        verified_at: now.toISOString(),
+        notes: { kind: "subscription_initial_charge" },
+      });
+      if (paymentInsertError) throw new Error("Payment was verified but its record could not be saved");
     }
 
-    const { error: updateErr } = await supabaseAdmin.from("subscriptions").update({
-      status: "active",
-      current_period_start: now.toISOString(),
-      current_period_end: expiresAt.toISOString(),
-      expires_at: expiresAt.toISOString(),
-    }).eq("id", sub.id);
-    if (updateErr) throw new Error("Payment succeeded but subscription activation failed");
+    if (sub.status !== "active") {
+      // Replace a previous plan only after the new subscription signature is verified.
+      const { error: supersedeErr } = await supabaseAdmin
+        .from("subscriptions")
+        .update({ status: "superseded" })
+        .eq("user_id", context.userId)
+        .eq("status", "active")
+        .neq("id", sub.id);
+      if (supersedeErr) {
+        await log(null, context.userId, "subscription.supersede_failed", "warn", supersedeErr.message);
+      }
 
-    const { data: planRow } = await supabaseAdmin.from("premium_plans").select("price_cents").eq("id", sub.plan_id).maybeSingle();
-    await supabaseAdmin.from("payments").insert({
-      user_id: context.userId,
-      razorpay_payment_id: data.razorpay_payment_id,
-      razorpay_subscription_id: data.razorpay_subscription_id,
-      amount: planRow?.price_cents ?? 0,
-      currency: "INR",
-      status: "paid",
-      plan_name: sub.plan_name,
-      plan_id: sub.plan_id,
-      razorpay_signature: data.razorpay_signature,
-      verified_at: now.toISOString(),
-      notes: { kind: "subscription_initial_charge" },
-    });
+      const { error: updateErr } = await supabaseAdmin.from("subscriptions").update({
+        status: "active",
+        current_period_start: now.toISOString(),
+        current_period_end: expiresAt.toISOString(),
+        expires_at: expiresAt.toISOString(),
+      }).eq("id", sub.id);
+      if (updateErr) throw new Error("Payment succeeded but subscription activation failed");
+    }
 
-    await supabaseAdmin.from("profiles").update({ premium_tier: sub.tier }).eq("id", context.userId);
+    const { error: profileUpdateError } = await supabaseAdmin.from("profiles").update({ premium_tier: sub.tier }).eq("id", context.userId);
+    if (profileUpdateError) await log(null, context.userId, "subscription.profile_tier_update_failed", "warn", profileUpdateError.message);
     await log(null, context.userId, "subscription.verified", "info", "Recurring subscription verified", { subscription_id: data.razorpay_subscription_id, tier: sub.tier });
-    return { ok: true, tier: sub.tier, expires_at: expiresAt.toISOString() };
+    return { ok: true, already: sub.status === "active", tier: sub.tier, expires_at: effectiveExpiry.toISOString() };
   });
 
 export const cancelRazorpaySubscription = createServerFn({ method: "POST" })

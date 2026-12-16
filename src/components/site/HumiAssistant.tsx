@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import { Sparkles, X, Send, Paperclip, Camera, Loader2, Trash2, Image as ImageIcon } from "lucide-react";
 import ReactMarkdown from "react-markdown";
@@ -7,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { SESSION_EXPIRED_MESSAGE, endExpiredSession } from "@/lib/supabase-session";
+import { ACTIONS_DELIMITER } from "@/lib/humi-agents";
 
 type Attachment = { name: string; mime: string; dataUrl: string };
 type Msg = {
@@ -14,10 +16,27 @@ type Msg = {
   role: "user" | "assistant";
   content: string;
   attachments?: Attachment[];
+  actions?: HumiAction[];
 };
 
+type HumiAction = { kind: string; label: string; payload?: Record<string, string> };
+
+function splitHumiActions(raw: string): { content: string; actions: HumiAction[] } {
+  const index = raw.lastIndexOf(ACTIONS_DELIMITER);
+  if (index < 0) return { content: raw, actions: [] };
+  const content = raw.slice(0, index).trimEnd();
+  const tail = raw.slice(index + ACTIONS_DELIMITER.length).trim().replace(/^```(json)?|```$/g, "").trim();
+  try {
+    const parsed = JSON.parse(tail);
+    const allowed = new Set(["create_request", "create_post", "open_request_composer", "open_post_composer", "emergency_request", "find_helpers", "find_ngos", "open_feed", "open_messages", "open_leaderboard", "prompt"]);
+    return { content, actions: Array.isArray(parsed) ? parsed.filter((a) => a && allowed.has(a.kind) && typeof a.label === "string" && (!a.payload || typeof a.payload === "object")).slice(0, 3) : [] };
+  } catch {
+    return { content: raw, actions: [] };
+  }
+}
+
 const STORAGE_KEY = "humi:chat:v1";
-const MAX_FILE_BYTES = 6 * 1024 * 1024; // 6MB per file
+const MAX_FILE_BYTES = 1.2 * 1024 * 1024; // Keep chat uploads within the serverless request budget
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -65,10 +84,10 @@ export function HumiAssistant() {
   async function pickFiles(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
     e.target.value = "";
-    for (const f of files.slice(0, 4)) {
+    for (const f of files.slice(0, 2)) {
       try {
         const att = await fileToAttachment(f);
-        setAttachments((prev) => [...prev, att]);
+        setAttachments((prev) => [...prev, att].slice(0, 2));
       } catch (err) {
         toast.error((err as Error).message);
       }
@@ -119,7 +138,8 @@ export function HumiAssistant() {
         const { value, done } = await reader.read();
         if (done) break;
         acc += decoder.decode(value, { stream: true });
-        setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content: acc } : m)));
+        const parsed = splitHumiActions(acc);
+        setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content: parsed.content, actions: parsed.actions } : m)));
       }
       if (!acc) {
         setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content: "_HUMI had nothing to say. Try again?_" } : m)));
@@ -193,7 +213,8 @@ export function HumiAssistant() {
                   <div className="grid gap-2 text-left">
                     {[
                       "Help me write a kind request for groceries this week",
-                      "Summarize this medical report for me",
+                      "How do I post a help request on HumanLink?",
+                      "How do I create a post on HumanLink?",
                       "What can I offer to help others with my skills?",
                     ].map((s) => (
                       <button
@@ -208,7 +229,25 @@ export function HumiAssistant() {
                 </div>
               )}
               {messages.map((m) => (
-                <MessageBubble key={m.id} msg={m} />
+                <MessageBubble key={m.id} msg={m} onAction={(action) => {
+                  const payload = action.payload ?? {};
+                  if (action.kind === "create_request" || action.kind === "emergency_request") {
+                    sessionStorage.setItem("humi:prefill:request", JSON.stringify({ title: payload.title ?? "", description: payload.description ?? "", category: payload.category ?? "other", urgency: action.kind === "emergency_request" ? "emergency" : payload.urgency ?? "normal" }));
+                    setOpen(false); void navigate({ to: "/requests/new" });
+                  } else if (action.kind === "create_post") {
+                    sessionStorage.setItem("humi:prefill:post", JSON.stringify({ sector: payload.sector ?? "announcement", title: payload.title ?? "", company: payload.company ?? "", location: payload.location ?? "", salary: payload.salary ?? "", details: payload.details ?? "", tags: payload.tags ? payload.tags.split(",").map((tag) => tag.trim()).filter(Boolean) : [] }));
+                    setOpen(false); void navigate({ to: "/create-post" });
+                  } else if (action.kind === "open_request_composer") {
+                    setOpen(false); void navigate({ to: "/requests/new" });
+                  } else if (action.kind === "open_post_composer") {
+                    setOpen(false); void navigate({ to: "/create-post" });
+                  } else if (action.kind === "find_helpers" || action.kind === "find_ngos") {
+                    sessionStorage.setItem("humi:prefill:search", payload.q ?? ""); setOpen(false); void navigate({ to: "/search" });
+                  } else if (action.kind === "open_feed") { setOpen(false); void navigate({ to: "/feed" }); }
+                  else if (action.kind === "open_messages") { setOpen(false); void navigate({ to: "/messages" }); }
+                  else if (action.kind === "open_leaderboard") { setOpen(false); void navigate({ to: "/leaderboard" }); }
+                  else if (action.kind === "prompt") { setInput(payload.text ?? action.label); }
+                }} />
               ))}
               {streaming && messages[messages.length - 1]?.role === "assistant" && messages[messages.length - 1]?.content === "" && (
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -240,7 +279,7 @@ export function HumiAssistant() {
 
             {/* Composer */}
             <div className="border-t border-border p-3 flex items-end gap-2">
-              <input ref={fileRef} type="file" multiple hidden accept="image/*,application/pdf,.txt,.md,.docx" onChange={pickFiles} />
+              <input ref={fileRef} type="file" multiple hidden accept="image/*,application/pdf,text/plain,text/markdown,application/json" onChange={pickFiles} />
               <input ref={cameraRef} type="file" hidden accept="image/*" capture="environment" onChange={pickFiles} />
               <Button type="button" variant="ghost" size="icon" onClick={() => fileRef.current?.click()} aria-label="Attach file">
                 <Paperclip className="h-4 w-4" />
@@ -285,7 +324,7 @@ export function HumiAssistant() {
   );
 }
 
-function MessageBubble({ msg }: { msg: Msg }) {
+function MessageBubble({ msg, onAction }: { msg: Msg; onAction: (action: HumiAction) => void }) {
   const isUser = msg.role === "user";
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
@@ -310,6 +349,15 @@ function MessageBubble({ msg }: { msg: Msg }) {
         ) : (
           <div className="prose prose-sm dark:prose-invert max-w-none text-foreground leading-relaxed [&_p]:my-2 [&_ul]:my-2 [&_h1]:text-base [&_h2]:text-base [&_h3]:text-sm">
             <ReactMarkdown>{msg.content || "…"}</ReactMarkdown>
+            {msg.actions && msg.actions.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {msg.actions.map((action, index) => (
+                  <Button key={`${action.kind}-${index}`} size="sm" variant="outline" onClick={() => onAction(action)}>
+                    {action.label}
+                  </Button>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
