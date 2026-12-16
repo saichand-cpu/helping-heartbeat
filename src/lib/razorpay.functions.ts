@@ -324,6 +324,7 @@ export const verifyRazorpaySubscription = createServerFn({ method: "POST" })
     const now = new Date();
     const expiresAt = new Date(now);
     expiresAt.setMonth(expiresAt.getMonth() + 1);
+    const effectiveExpiry = sub.status === "active" && sub.expires_at ? new Date(sub.expires_at) : expiresAt;
     const { data: planRow, error: planLookupError } = await supabaseAdmin
       .from("premium_plans")
       .select("price_cents")
