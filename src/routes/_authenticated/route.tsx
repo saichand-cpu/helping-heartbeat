@@ -65,6 +65,15 @@ function AuthedLayout() {
   const sidebarNav = [...primaryNav, ...communityNav];
 
   useEffect(() => {
+    const onLanguageChange = (event: Event) => {
+      const value = (event as CustomEvent<string>).detail;
+      setLanguage(normalizeHumanLinkLanguage(value));
+    };
+    window.addEventListener("humanlink-language-changed", onLanguageChange);
+    return () => window.removeEventListener("humanlink-language-changed", onLanguageChange);
+  }, []);
+
+  useEffect(() => {
     let active = true;
     (async () => {
       const { data } = await supabase.auth.getUser();
@@ -134,7 +143,7 @@ function AuthedLayout() {
               {isAdmin && <div className="flex items-center gap-1.5 mb-3 rounded-lg px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30"><Crown className="h-3 w-3" /> {humanLinkLabel("Admin access", language)}</div>}
               <div className="flex items-center gap-2">
                 <Button variant="ghost" size="sm" onClick={toggle} className="flex-1 justify-start rounded-xl">
-                  {theme === "dark" ? <Sun className="h-4 w-4 mr-2" /> : <Moon className="h-4 w-4 mr-2" />} Appearance
+                  {theme === "dark" ? <Sun className="h-4 w-4 mr-2" /> : <Moon className="h-4 w-4 mr-2" />} {humanLinkLabel("Appearance", language)}
                 </Button>
                 <Button variant="ghost" size="icon" onClick={signOut} className="rounded-xl" aria-label={humanLinkLabel("Sign out", language)}><LogOut className="h-4 w-4" /></Button>
               </div>
@@ -178,8 +187,8 @@ function AuthedLayout() {
                 {communityNav.map((n) => <DropdownMenuItem key={n.to} asChild><Link to={n.to} className="cursor-pointer"><n.icon className="h-4 w-4 mr-2" />{n.label}</Link></DropdownMenuItem>)}
                 {isAdmin && <><DropdownMenuSeparator /><DropdownMenuItem asChild><Link to="/admin-metrics"><BarChart3 className="h-4 w-4 mr-2" /> Platform metrics</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/admin"><Shield className="h-4 w-4 mr-2" /> Admin console</Link></DropdownMenuItem></>}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={toggle}>{theme === "dark" ? <Sun className="h-4 w-4 mr-2" /> : <Moon className="h-4 w-4 mr-2" />}Appearance</DropdownMenuItem>
-                <DropdownMenuItem onClick={signOut} className="text-destructive focus:text-destructive"><LogOut className="h-4 w-4 mr-2" />Sign out</DropdownMenuItem>
+                <DropdownMenuItem onClick={toggle}>{theme === "dark" ? <Sun className="h-4 w-4 mr-2" /> : <Moon className="h-4 w-4 mr-2" />}{humanLinkLabel("Appearance", language)}</DropdownMenuItem>
+                <DropdownMenuItem onClick={signOut} className="text-destructive focus:text-destructive"><LogOut className="h-4 w-4 mr-2" />{humanLinkLabel("Sign out", language)}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
