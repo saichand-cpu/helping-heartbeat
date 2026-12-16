@@ -8,7 +8,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
-import { RazorpayCheckoutModal } from "@/components/site/RazorpayCheckoutModal";
+import { RazorpayCheckoutModal, type TierKey } from "@/components/site/RazorpayCheckoutModal";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/create-post")({
@@ -49,6 +49,9 @@ function CreatePostPage() {
       ? ["creator", "professional"]
       : ["professional", "business", "business_growth", "business_pro"];
   const canPublish = !isPaid || eligiblePostingTiers.includes(premiumTier ?? "");
+  const upgradeTier: TierKey = sector === "skill" ? "creator" : sector === "service" ? "professional" : "business_growth";
+  const upgradePlanName = sector === "skill" ? "Creator" : sector === "service" ? "Professional" : "Business Growth";
+  const upgradePrice = sector === "skill" ? 99 : sector === "service" ? 149 : 599;
 
   useEffect(() => {
     if (!user) return;
@@ -208,8 +211,8 @@ function CreatePostPage() {
             <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
               <Link to="/feed"><Button variant="ghost">Cancel</Button></Link>
               <Button size="lg" onClick={publish} disabled={publishing || loadingPlan} className="gap-2">
-                {isPaid && !hasPro ? <ShieldCheck className="h-4 w-4" /> : <Rocket className="h-4 w-4" />}
-                {isPaid && !hasPro ? "Unlock & Publish" : publishing ? "Publishing…" : "Publish on HumanLink"}
+                {isPaid && !canPublish ? <ShieldCheck className="h-4 w-4" /> : <Rocket className="h-4 w-4" />}
+                {isPaid && !canPublish ? "Unlock & Publish" : publishing ? "Publishing…" : "Publish on HumanLink"}
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
@@ -220,13 +223,13 @@ function CreatePostPage() {
               <div className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-5 w-5 text-primary" /> Publishing access</div>
               <div className="mt-4 rounded-2xl bg-muted/60 p-4">
                 <div className="text-xs text-muted-foreground">Current account</div>
-                <div className="mt-1 text-lg font-semibold">{hasPro ? "Professional access active" : "Free account"}</div>
-                <div className="mt-1 text-xs text-muted-foreground">{hasPro ? "You can publish commercial opportunities." : "Commercial posts require a monthly plan."}</div>
+                <div className="mt-1 text-lg font-semibold">{canPublish ? "Professional access active" : "Free account"}</div>
+                <div className="mt-1 text-xs text-muted-foreground">{canPublish ? "You can publish commercial opportunities." : "Commercial posts require a monthly plan."}</div>
               </div>
-              {isPaid && !hasPro && (
+              {isPaid && !canPublish && (
                 <div className="mt-4 rounded-2xl border border-primary/30 bg-primary/5 p-4">
-                  <div className="flex items-center gap-2 font-semibold"><Rocket className="h-4 w-4 text-primary" /> HumanLink Pro</div>
-                  <div className="mt-1 text-3xl font-bold">₹599<span className="text-sm font-medium text-muted-foreground">/month</span></div>
+                  <div className="flex items-center gap-2 font-semibold"><Rocket className="h-4 w-4 text-primary" /> HumanLink {upgradePlanName}</div>
+                  <div className="mt-1 text-3xl font-bold">₹{upgradePrice}<span className="text-sm font-medium text-muted-foreground">/month</span></div>
                   <ul className="mt-3 space-y-2 text-xs text-muted-foreground">
                     {["Job vacancies", "Business promotions", "Skill & service promotion", "Priority visibility"].map((x) => <li key={x} className="flex gap-2"><CheckCircle2 className="h-3.5 w-3.5 text-primary" />{x}</li>)}
                   </ul>
@@ -246,9 +249,9 @@ function CreatePostPage() {
         </div>
       </div>
 
-      <RazorpayCheckoutModal open={checkoutOpen} defaultTier="pro" onOpenChange={setCheckoutOpen} onSuccess={() => {
-        setPremiumTier("pro");
-        toast.success("Professional posting unlocked. You can publish now.");
+      <RazorpayCheckoutModal open={checkoutOpen} defaultTier={upgradeTier} onOpenChange={setCheckoutOpen} onSuccess={() => {
+        setPremiumTier(upgradeTier);
+        toast.success(`${upgradePlanName} access unlocked. You can publish now.`);
       }} />
     </div>
   );
