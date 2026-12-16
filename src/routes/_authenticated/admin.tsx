@@ -13,7 +13,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Shield, Users, HeartHandshake, CreditCard, Banknote, Plus, Trash2, Save, Lock, Megaphone,
-  Eye, MousePointerClick, TrendingUp, Flag, Ban, ShieldOff,
+  Eye, MousePointerClick, TrendingUp, Flag, Ban, ShieldOff, BadgeCheck, Building2, ExternalLink, CheckCircle2, XCircle,
 } from "lucide-react";
 
 
@@ -100,6 +100,7 @@ function AdminDashboard() {
           <TabsTrigger value="ads"><Megaphone className="h-4 w-4 mr-1" /> Ads</TabsTrigger>
           <TabsTrigger value="payment"><Banknote className="h-4 w-4 mr-1" /> Payment</TabsTrigger>
           <TabsTrigger value="reports"><Flag className="h-4 w-4 mr-1" /> Reports</TabsTrigger>
+          <TabsTrigger value="verification"><BadgeCheck className="h-4 w-4 mr-1" /> Verification</TabsTrigger>
         </TabsList>
         <TabsContent value="users"><UsersPanel /></TabsContent>
         <TabsContent value="requests"><RequestsPanel /></TabsContent>
@@ -108,6 +109,7 @@ function AdminDashboard() {
         <TabsContent value="ads"><AdsPanel /></TabsContent>
         <TabsContent value="payment"><PaymentPanel /></TabsContent>
         <TabsContent value="reports"><ReportsPanel /></TabsContent>
+        <TabsContent value="verification"><VerificationPanel /></TabsContent>
       </Tabs>
     </div>
   );
@@ -652,16 +654,16 @@ function ReportsPanel() {
     load();
   };
 
-  const setSuspended = async (userId: string, suspended: boolean) => {
-    const { error } = await supabase
-      .from("profiles")
-      .update({
-        suspended,
-        suspended_at: suspended ? new Date().toISOString() : null,
-      })
-      .eq("id", userId);
+  const setSuspended = async (userId: string, reportId: string, suspended: boolean, reason: string) => {
+    const { data, error } = await supabase.rpc("moderate_reported_user", {
+      _target_user_id: userId,
+      _report_id: reportId,
+      _suspend: suspended,
+      _reason: reason,
+    });
     if (error) return toast.error(error.message);
-    toast.success(suspended ? "User suspended" : "User restored");
+    if (data !== true) return toast.error("Moderation action was not confirmed");
+    toast.success(suspended ? "User suspended and action audited" : "User restored and action audited");
     load();
   };
 
@@ -715,11 +717,11 @@ function ReportsPanel() {
                   </>
                 )}
                 {r.reported?.suspended ? (
-                  <Button size="sm" variant="outline" onClick={() => setSuspended(r.reported_user_id, false)}>
+                  <Button size="sm" variant="outline" onClick={() => setSuspended(r.reported_user_id, r.id, false, "Restriction lifted after review")}>
                     <ShieldOff className="h-3 w-3 mr-1" /> Restore user
                   </Button>
                 ) : (
-                  <Button size="sm" variant="destructive" onClick={() => setSuspended(r.reported_user_id, true)}>
+                  <Button size="sm" variant="destructive" onClick={() => setSuspended(r.reported_user_id, r.id, true, r.reason)}>
                     <Ban className="h-3 w-3 mr-1" /> Suspend user
                   </Button>
                 )}
@@ -728,6 +730,146 @@ function ReportsPanel() {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+type VerificationRow = {
+  id: string;
+  user_id: string;
+  kind: "ngo" | "business" | "identity";
+  status: "pending" | "approved" | "rejected";
+  document_url: string | null;
+  notes: string | null;
+  admin_notes: string | null;
+  organization_name: string | null;
+  registration_number: string | null;
+  website_url: string | null;
+  contact_name: string | null;
+  contact_phone: string | null;
+  country: string | null;
+  created_at: string;
+  profile_name?: string | null;
+  document_signed_url?: string | null;
+};
+
+function VerificationPanel() {
+  const [rows, setRows] = useState<VerificationRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<"pending" | "all">("pending");
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const load = async () => {
+    setLoading(true);
+    let query = supabase
+      .from("verification_requests")
+      .select("id, user_id, kind, status, document_url, notes, admin_notes, organization_name, registration_number, website_url, contact_name, contact_phone, country, created_at")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (filter === "pending") query = query.eq("status", "pending");
+    const { data, error } = await query;
+    if (error) {
+      toast.error(error.message);
+      setRows([]);
+      setLoading(false);
+      return;
+    }
+    const requests = (data ?? []) as VerificationRow[];
+    const ids = [...new Set(requests.map((r) => r.user_id))];
+    const [profiles, signed] = await Promise.all([
+      ids.length ? supabase.from("profiles").select("id, full_name").in("id", ids) : Promise.resolve({ data: [] }),
+      Promise.all(requests.map(async (r) => {
+        if (!r.document_url) return [r.id, null] as const;
+        const { data: file, error: fileError } = await supabase.storage
+          .from("verification-documents")
+          .createSignedUrl(r.document_url, 300);
+        return [r.id, fileError ? null : file?.signedUrl ?? null] as const;
+      })),
+    ]);
+    const profileMap = new Map((profiles.data ?? []).map((p: { id: string; full_name: string | null }) => [p.id, p.full_name]));
+    const urlMap = new Map(signed);
+    setRows(requests.map((r) => ({
+      ...r,
+      profile_name: profileMap.get(r.user_id) ?? null,
+      document_signed_url: urlMap.get(r.id) ?? null,
+    })));
+    setLoading(false);
+  };
+
+  useEffect(() => { void load(); }, [filter]);
+
+  const review = async (row: VerificationRow, status: "approved" | "rejected") => {
+    setBusyId(row.id);
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) {
+      setBusyId(null);
+      return toast.error("Admin session expired. Sign in again.");
+    }
+    const adminNote = (notes[row.id] ?? "").trim();
+    if (status === "rejected" && !adminNote) {
+      setBusyId(null);
+      return toast.error("Add a short reason before rejecting a request.");
+    }
+    const { error } = await supabase.from("verification_requests").update({
+      status,
+      admin_notes: adminNote || null,
+      reviewed_by: auth.user.id,
+      reviewed_at: new Date().toISOString(),
+    }).eq("id", row.id).eq("status", "pending");
+    setBusyId(null);
+    if (error) return toast.error(error.message);
+    toast.success(status === "approved" ? "Verification approved" : "Verification rejected");
+    void load();
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div>
+          <h3 className="font-semibold flex items-center gap-2"><BadgeCheck className="h-4 w-4" /> Organization & identity verification</h3>
+          <p className="text-xs text-muted-foreground">Review submitted evidence. Approval is a human decision; never approve based on an AI score alone.</p>
+        </div>
+        <div className="flex gap-2">
+          <Button size="sm" variant={filter === "pending" ? "default" : "outline"} onClick={() => setFilter("pending")}>Pending</Button>
+          <Button size="sm" variant={filter === "all" ? "default" : "outline"} onClick={() => setFilter("all")}>All</Button>
+          <Button size="sm" variant="ghost" onClick={() => void load()}>Refresh</Button>
+        </div>
+      </div>
+      {loading ? <Skeleton className="h-40 w-full" /> : rows.length === 0 ? (
+        <div className="rounded-2xl border p-8 text-center text-sm text-muted-foreground">No verification requests in this queue.</div>
+      ) : rows.map((row) => (
+        <article key={row.id} className="rounded-2xl border border-border bg-card p-4 space-y-3">
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div>
+              <div className="font-semibold">{row.organization_name || row.profile_name || "HumanLink member"}</div>
+              <div className="text-xs text-muted-foreground">{row.kind.toUpperCase()} · Submitted {new Date(row.created_at).toLocaleString()}</div>
+              <div className="text-xs text-muted-foreground">Applicant: {row.profile_name || row.user_id.slice(0, 8)}</div>
+            </div>
+            <Badge variant={row.status === "approved" ? "default" : row.status === "rejected" ? "destructive" : "secondary"}>{row.status}</Badge>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-2 text-sm">
+            {row.registration_number && <div><span className="text-muted-foreground">Registration:</span> {row.registration_number}</div>}
+            {row.country && <div><span className="text-muted-foreground">Country:</span> {row.country}</div>}
+            {row.contact_name && <div><span className="text-muted-foreground">Contact:</span> {row.contact_name}</div>}
+            {row.contact_phone && <div><span className="text-muted-foreground">Phone:</span> {row.contact_phone}</div>}
+            {row.website_url && <a href={row.website_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><ExternalLink className="h-3 w-3" /> Organization website</a>}
+            {row.document_signed_url && <a href={row.document_signed_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><ExternalLink className="h-3 w-3" /> Open private evidence (5 min)</a>}
+            {row.document_url && !row.document_signed_url && <div className="text-xs text-muted-foreground">Evidence file unavailable or access expired.</div>}
+          </div>
+          {row.notes && <div className="rounded-xl bg-muted/50 p-3 text-sm whitespace-pre-wrap">{row.notes}</div>}
+          {row.admin_notes && <div className="text-xs text-muted-foreground">Previous review note: {row.admin_notes}</div>}
+          {row.status === "pending" && (
+            <div className="space-y-2">
+              <Textarea rows={2} value={notes[row.id] ?? ""} onChange={(e) => setNotes((prev) => ({ ...prev, [row.id]: e.target.value }))} placeholder="Review note (required when rejecting)" />
+              <div className="flex gap-2 justify-end">
+                <Button size="sm" variant="destructive" disabled={busyId === row.id} onClick={() => void review(row, "rejected")}><XCircle className="h-4 w-4 mr-1" /> Reject</Button>
+                <Button size="sm" disabled={busyId === row.id} onClick={() => void review(row, "approved")}><CheckCircle2 className="h-4 w-4 mr-1" /> Approve</Button>
+              </div>
+            </div>
+          )}
+        </article>
+      ))}
     </div>
   );
 }
