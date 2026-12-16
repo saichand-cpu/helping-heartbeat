@@ -329,6 +329,15 @@ function MessageBubble({ msg, onAction }: { msg: Msg; onAction: (action: HumiAct
         ) : (
           <div className="prose prose-sm dark:prose-invert max-w-none text-foreground leading-relaxed [&_p]:my-2 [&_ul]:my-2 [&_h1]:text-base [&_h2]:text-base [&_h3]:text-sm">
             <ReactMarkdown>{msg.content || "…"}</ReactMarkdown>
+            {msg.actions && msg.actions.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {msg.actions.map((action, index) => (
+                  <Button key={`${action.kind}-${index}`} size="sm" variant="outline" onClick={() => onAction(action)}>
+                    {action.label}
+                  </Button>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
