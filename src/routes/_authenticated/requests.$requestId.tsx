@@ -46,6 +46,7 @@ type Request = {
   status: string;
   created_at: string;
   requester_id: string;
+  helper_id: string | null;
   image_url: string | null;
   budget: number | null;
   deadline: string | null;
@@ -548,48 +549,21 @@ function OfferPanel({
   const respond = async (offer: HelpOffer, decision: "accepted" | "declined") => {
     if (!isOwner || offer.status !== "pending" || busy) return;
     setBusy(true);
+    const { error } = await supabase.rpc("respond_to_help_offer", {
+      p_offer_id: offer.id,
+      p_decision: decision,
+    });
+    setBusy(false);
+    if (error) {
+      toast.error(error.message || "Could not update this offer");
+      return;
+    }
     if (decision === "accepted") {
-      // Conditional update ensures only one helper can be assigned if two responses race.
-      const { data, error } = await supabase
-        .from("help_requests")
-        .update({ status: "accepted", helper_id: offer.helper_id })
-        .eq("id", request.id)
-        .eq("requester_id", currentUserId)
-        .eq("status", "open")
-        .is("helper_id", null)
-        .select("id")
-        .maybeSingle();
-      if (error || !data) {
-        setBusy(false);
-        toast.error("This request is no longer open. Refresh to see its latest status.");
-        return;
-      }
-      const { error: offerError } = await supabase
-        .from("request_offers")
-        .update({ status: "accepted" })
-        .eq("id", offer.id)
-        .eq("request_id", request.id)
-        .eq("status", "pending");
-      if (offerError) {
-        setBusy(false);
-        toast.error("The helper was assigned, but the offer status could not be updated. Please contact support.");
-        onRequestChange("accepted", offer.helper_id);
-        await loadOffers();
-        return;
-      }
       onRequestChange("accepted", offer.helper_id);
       toast.success("Helper accepted. You can now coordinate in chat.");
     } else {
-      const { error } = await supabase
-        .from("request_offers")
-        .update({ status: "declined" })
-        .eq("id", offer.id)
-        .eq("request_id", request.id)
-        .eq("status", "pending");
-      if (error) toast.error("Could not decline this offer");
-      else toast.success("Offer declined");
+      toast.success("Offer declined");
     }
-    setBusy(false);
     await loadOffers();
   };
 
@@ -600,6 +574,7 @@ function OfferPanel({
       .from("help_requests")
       .update({ status: "completed" })
       .eq("id", request.id)
+      .eq("requester_id", currentUserId)
       .eq("status", "accepted")
       .select("id")
       .maybeSingle();
