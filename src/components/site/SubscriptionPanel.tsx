@@ -20,6 +20,8 @@ type Subscription = {
   expires_at: string;
   cancelled_at: string | null;
   started_at: string;
+  razorpay_subscription_id: string | null;
+  cancel_at_period_end: boolean;
 };
 
 type Payment = {
