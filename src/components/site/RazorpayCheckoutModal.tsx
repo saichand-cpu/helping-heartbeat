@@ -12,7 +12,7 @@ import { openRazorpay, loadRazorpay, type RazorpayResponse } from "@/lib/razorpa
 import { createRazorpaySubscription, verifyRazorpaySubscription, cancelRazorpaySubscription } from "@/lib/razorpay.functions";
 import { SESSION_EXPIRED_MESSAGE, endExpiredSession, isAuthError } from "@/lib/supabase-session";
 
-export type TierKey = "plus" | "creator" | "volunteer" | "professional" | "ngo" | "business" | "business_growth" | "business_pro" | "healthcare" | "education" | "csr";
+export type TierKey = "plus" | "creator" | "volunteer" | "professional" | "pro" | "ngo" | "business" | "business_growth" | "business_pro" | "healthcare" | "education" | "csr";
 
 type PlanCard = {
   key: TierKey;
@@ -30,7 +30,8 @@ const CARDS: PlanCard[] = [
   { key: "creator", title: "Creator", price: 99, planName: "HumanLink Creator", tagline: "For creators and community voices", perks: ["Creator profile tools", "Content insights", "Featured profile eligibility"], icon: BadgeCheck, accent: "gold" },
   { key: "volunteer", title: "Volunteer Plus", price: 69, planName: "HumanLink Volunteer Plus", tagline: "Tools for active volunteers", perks: ["Skill badge", "Opportunity matching", "Activity analytics"], icon: HeartHandshake, accent: "green" },
   { key: "professional", title: "Professional", price: 149, planName: "HumanLink Professional", tagline: "For verified professionals", perks: ["Professional profile", "Service listing", "Priority discovery"], icon: BadgeCheck, accent: "blue" },
-  { key: "ngo", title: "NGO Partner", price: 199, planName: "HumanLink NGO", tagline: "For NGOs & charitable organizations", perks: ["NGO verification", "Campaign tools", "Verified NGO badge"], icon: HeartHandshake, accent: "green" },
+  { key: "pro", title: "HumanLink Pro", price: 599, planName: "HumanLink Pro", tagline: "For people building their presence and impact", perks: ["Gold Pro badge", "Commercial post publishing", "Priority visibility", "Profile and content insights"], icon: Crown, accent: "gold" },
+  { key: "ngo", title: "NGO Partner", price: 299, planName: "HumanLink NGO", tagline: "For NGOs & charitable organizations", perks: ["NGO verification", "Campaign tools", "Verified NGO badge"], icon: HeartHandshake, accent: "green" },
   { key: "business", title: "Business Starter", price: 299, planName: "HumanLink Business Starter", tagline: "For small businesses", perks: ["Business profile", "Offers and listings", "Basic performance insights"], icon: BriefcaseBusiness, accent: "gold" },
   { key: "business_growth", title: "Business Growth", price: 599, planName: "HumanLink Business Growth", tagline: "For growing businesses", perks: ["Everything in Starter", "Promotion campaign tools", "Audience and click insights"], icon: BriefcaseBusiness, accent: "gold" },
   { key: "business_pro", title: "Business Pro", price: 999, planName: "HumanLink Business Pro", tagline: "For established businesses", perks: ["Everything in Growth", "Multiple campaigns", "Advanced performance reports"], icon: Building2, accent: "gold" },
@@ -47,7 +48,7 @@ export function RazorpayCheckoutModal({ open, onOpenChange, defaultTier = "plus"
   const cancelPendingSubscription = useServerFn(cancelRazorpaySubscription);
   const [selected, setSelected] = useState<TierKey>(defaultTier);
   const [planIds, setPlanIds] = useState<Record<TierKey, string | null>>({
-    plus: null, creator: null, volunteer: null, professional: null, ngo: null, business: null, business_growth: null, business_pro: null, healthcare: null, education: null, csr: null,
+    plus: null, creator: null, volunteer: null, professional: null, pro: null, ngo: null, business: null, business_growth: null, business_pro: null, healthcare: null, education: null, csr: null,
   });
   const [loading, setLoading] = useState(false);
   const [stage, setStage] = useState<"pick" | "processing" | "done" | "error">("pick");
@@ -67,6 +68,7 @@ export function RazorpayCheckoutModal({ open, onOpenChange, defaultTier = "plus"
         creator: rows.find((r) => r?.name === "HumanLink Creator")?.id ?? null,
         volunteer: rows.find((r) => r?.name === "HumanLink Volunteer Plus")?.id ?? null,
         professional: rows.find((r) => r?.name === "HumanLink Professional")?.id ?? null,
+        pro: rows.find((r) => r?.name === "HumanLink Pro")?.id ?? null,
         ngo: rows.find((r) => r?.name === "HumanLink NGO")?.id ?? null,
         business: rows.find((r) => r?.name === "HumanLink Business Starter")?.id ?? null,
         business_growth: rows.find((r) => r?.name === "HumanLink Business Growth")?.id ?? null,
