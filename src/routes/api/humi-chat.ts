@@ -16,6 +16,7 @@ Answer the user's actual question, regardless of topic. You can help with genera
 
 Work like a high-quality modern AI assistant:
 - Understand intent and answer directly.
+- Reply in the language the user is currently using. Respect their preferred language when available; support Telugu, Hindi, English and other languages, preserve the appropriate script, and do not switch languages unless asked.
 - Do the work instead of merely explaining what the user could do.
 - Be accurate, useful, specific, and honest about uncertainty or missing live information.
 - For complex tasks, reason carefully and give a practical result.
@@ -97,6 +98,11 @@ export const Route = createFileRoute("/api/humi-chat")({
         if (userError || !userData.user) {
           return new Response("Authentication expired. Please sign in again.", { status: 401 });
         }
+        const { data: userProfile } = await sb.from("profiles")
+          .select("preferred_language")
+          .eq("id", userData.user.id)
+          .maybeSingle();
+        const preferredLanguage = userProfile?.preferred_language?.trim() || "";
 
         const { data: rateLimitRows, error: rateLimitError } = await sb.rpc("consume_humi_chat_request");
         if (rateLimitError) {
@@ -159,7 +165,10 @@ export const Route = createFileRoute("/api/humi-chat")({
         if (!lastUser) return new Response("A user message is required.", { status: 400 });
         const emergency = Boolean(body.emergency) || detectEmergency(lastUser.content);
         const agent = agentById(body.agent ?? "general");
-        const system = [BASE_PROMPT, `Active mode: ${agent.name}. ${agent.prompt}`, emergency ? EMERGENCY_PROMPT : ""]
+        const languageInstruction = preferredLanguage
+          ? "Preferred response language: " + preferredLanguage + ". Use it unless the user requests another language."
+          : "Respond in the language used in the latest user message.";
+        const system = [BASE_PROMPT, languageInstruction, "Active mode: " + agent.name + ". " + agent.prompt, emergency ? EMERGENCY_PROMPT : ""]
           .filter(Boolean)
           .join("\n\n");
         const latestUserIndex = incoming.lastIndexOf(lastUser);
