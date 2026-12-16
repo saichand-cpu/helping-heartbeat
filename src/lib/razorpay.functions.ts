@@ -272,7 +272,9 @@ export const createRazorpaySubscription = createServerFn({ method: "POST" })
       razorpay_subscription_id: subscription.id,
       current_period_start: start,
       current_period_end: end,
-      expires_at: end,
+      // Keep a non-null placeholder until Razorpay supplies the first billing period.
+      // This row remains status=created and does not grant premium access.
+      expires_at: end ?? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
       cancel_at_period_end: false,
     });
     if (subErr) {
@@ -300,6 +302,22 @@ export const verifyRazorpaySubscription = createServerFn({ method: "POST" })
     const givenBytes = Buffer.from(given, "utf8");
     const ok = expectedBytes.length === givenBytes.length && timingSafeEqual(expectedBytes, givenBytes);
     if (!ok) throw new Error("Subscription verification failed");
+
+    const keyId = process.env.RAZORPAY_KEY_ID;
+    if (!keyId) throw new Error("Razorpay is not configured");
+    const razorpayPayment = await razorpayRequest(
+      `payments/${encodeURIComponent(data.razorpay_payment_id)}`,
+      "GET",
+      keyId,
+      keySecret,
+    );
+    if (
+      razorpayPayment?.status !== "captured" ||
+      razorpayPayment?.currency !== "INR" ||
+      razorpayPayment?.subscription_id !== data.razorpay_subscription_id
+    ) {
+      throw new Error("Razorpay has not confirmed a captured payment for this subscription");
+    }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: sub, error: subLookupError } = await supabaseAdmin
@@ -330,6 +348,9 @@ export const verifyRazorpaySubscription = createServerFn({ method: "POST" })
       .eq("id", sub.plan_id)
       .maybeSingle();
     if (planLookupError || !planRow) throw new Error("The subscription plan could not be verified");
+    if (razorpayPayment.amount !== planRow.price_cents) {
+      throw new Error("The captured payment amount does not match the selected plan");
+    }
 
     // Persist the verified charge before activating access. Retries can safely
     // resume activation if the payment row already exists.
