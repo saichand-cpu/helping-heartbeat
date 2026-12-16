@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { cancelSubscription } from "@/lib/razorpay.functions";
+import { cancelRazorpaySubscription, cancelSubscription } from "@/lib/razorpay.functions";
 import type { TierKey } from "@/components/site/RazorpayCheckoutModal";
 import { RazorpayCheckoutModal } from "./RazorpayCheckoutModal";
 import { toast } from "sonner";
@@ -35,7 +35,7 @@ type Payment = {
 
 export function SubscriptionPanel() {
   const { user } = useAuth();
-  const cancel = useServerFn(cancelSubscription);
+  const cancel = useServerFn(cancelSubscription);\n  const cancelRazorpay = useServerFn(cancelRazorpaySubscription);
   const [sub, setSub] = useState<Subscription | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,7 +48,7 @@ export function SubscriptionPanel() {
     const [{ data: subs }, { data: pays }] = await Promise.all([
       supabase
         .from("subscriptions")
-        .select("id, plan_name, tier, status, expires_at, cancelled_at, started_at")
+        .select("id, plan_name, tier, status, expires_at, cancelled_at, started_at, razorpay_subscription_id")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
         .limit(1),
