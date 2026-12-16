@@ -692,7 +692,7 @@ export function HumiWorkspace({ threadId }: { threadId?: string }) {
               type="file"
               multiple
               hidden
-              accept="image/*,.pdf,.txt,.md,.csv,.doc,.docx"
+              accept="image/*,application/pdf,text/plain,text/markdown,text/csv,application/json"
               onChange={(e) => void onFiles(e.target.files)}
             />
             <Button variant="ghost" size="icon" aria-label="Attach files" className="rounded-xl" onClick={() => fileRef.current?.click()}>
