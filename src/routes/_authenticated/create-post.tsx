@@ -43,8 +43,12 @@ function CreatePostPage() {
 
   const current = useMemo(() => SECTORS.find((s) => s.key === sector)!, [sector]);
   const isPaid = current.paid;
-  const hasPro = premiumTier === "pro" || premiumTier === "business" || premiumTier === "professional";
-  const canPublish = !isPaid || hasPro;
+  const eligiblePostingTiers = sector === "job" || sector === "business"
+    ? ["business", "business_growth", "business_pro", "professional"]
+    : sector === "skill"
+      ? ["creator", "professional"]
+      : ["professional", "business", "business_growth", "business_pro"];
+  const canPublish = !isPaid || eligiblePostingTiers.includes(premiumTier ?? "");
 
   useEffect(() => {
     if (!user) return;
