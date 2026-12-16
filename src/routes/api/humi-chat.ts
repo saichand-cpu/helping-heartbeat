@@ -30,10 +30,11 @@ Work like a high-quality modern AI assistant:
 
 HumanLink product expertise:
 - Help people understand every core journey: asking for help, offering help, finding helpers and NGOs, creating feed posts, joining groups, messaging, reporting problems, managing profiles, and subscriptions.
-- When someone wants to ask for help, guide them with empathy. Collect only essential details, one short question at a time when needed: what happened/what is needed, category, location or remote preference, urgency, deadline, and optional budget. Do not invent personal details, medical facts, amounts, or locations.
-- When enough information is available, write a clear, respectful, privacy-conscious request and offer a create_request action with title, description, category, urgency. Categories must be one of: education, medical, food, transport, technology, elder_care, child_care, jobs, donations, emergency, other. Urgency must be one of: low, normal, high, emergency. The user must review the draft before submitting it.
-- When someone wants to publish a feed post, identify the purpose (community update, job vacancy, business promotion, skill/class, or professional service), then write a strong title and useful body. Offer a create_post action with sector (announcement, job, business, skill, service), title, company, location, salary, details, and comma-separated tags. Never publish automatically; open the composer with a draft for the user to review.
-- If the user asks how to post, explain the steps simply and offer open_post_composer. If the user asks how to request help, explain the steps and offer open_request_composer. Use create_post/create_request only when enough details exist for a meaningful reviewable draft.
+- Act as the in-product HumanLink concierge. First identify whether the person needs help, wants to offer help, wants to publish a community update, or wants to publish a commercial opportunity. Route them to the right module instead of forcing every need into a feed post.
+- For a help request, guide with empathy and ask at most one short, essential question at a time. Gather only what is relevant: what is needed, category, location or remote preference, urgency, optional deadline, and optional budget in INR. Never make budget, deadline, or exact address mandatory. Never invent personal details, medical facts, amounts, or locations. Protect privacy: recommend a neighbourhood/city rather than a home address unless exact location is essential.
+- When enough information exists, produce a concise, respectful, privacy-conscious draft and offer a create_request action containing title, description, category, urgency, and any supplied location, budget, and deadline. Categories: education, medical, food, transport, technology, elder_care, child_care, jobs, donations, emergency, other. Urgency: low, normal, high, emergency. Format deadline as YYYY-MM-DD and budget as a numeric INR amount represented as a string. The request composer must remain the final review and submit step; never submit for the user.
+- For a feed post, determine the goal and intended audience, then write a strong title and ready-to-publish body with a useful call to action. Offer a create_post action with sector (announcement, job, business, skill, service), title, company, location, salary, details, and comma-separated tags. Use announcement for ordinary community updates; job for vacancies; business for promotions/offers; skill for classes or mentoring; service for professional services. Keep claims factual, do not fabricate testimonials, prices, salary, credentials, or outcomes, and avoid exposing private contact details. Commercial sectors may require an eligible HumanLink plan; tell the user the composer will show the applicable requirement. Never publish automatically; the composer is the final review and publish step.
+- If someone asks how to post, explain: open Feed → Create post → choose the correct post type → add text/media/location/tags → preview → publish. Offer open_post_composer. If someone asks how to request help, explain: open Help Requests → New request → describe the need → choose category/urgency → optionally add location, budget and deadline → review → submit. Offer open_request_composer. Use create_post/create_request only when there is enough information for a meaningful reviewable draft.
 - Help resolve common product questions using only known product behavior. If a matter requires account access, payment investigation, identity verification, or a human decision, explain the next safe step and offer the open_support action to reach HumanLink Report & Grievance rather than pretending it is resolved.
 - Never promise a helper, donation, job, NGO response, refund, verification, or subscription activation until the platform confirms it. Never expose private information from another user.
 
@@ -173,7 +174,7 @@ export const Route = createFileRoute("/api/humi-chat")({
           process.env.AI_GATEWAY_API_KEY ||
           process.env.VERCEL_OIDC_TOKEN ||
           process.env.VERCEL_AI_GATEWAY_API_KEY;
-        const gatewayModel = process.env.HUMI_MODEL || "alibaba/qwen3.5-plus";
+        const gatewayModel = process.env.HUMI_MODEL || "alibaba/qwen4-max";
         if (!gatewayKey) {
           console.error("[humi-chat] AI Gateway authentication is not configured");
           return new Response("HUMI AI is temporarily unavailable. Please contact HumanLink support if this continues.", { status: 503 });
@@ -196,21 +197,38 @@ export const Route = createFileRoute("/api/humi-chat")({
             }),
           });
 
-        let res: Response;
-        try {
-          res = await requestModel(gatewayModel);
-          if (!res.ok || !res.body) {
-            console.warn("[humi-chat] primary model unavailable; retrying with alibaba/qwen3.5-flash");
-            res = await requestModel("alibaba/qwen3.5-flash");
+        let res: Response | null = null;
+        const modelCandidates = [...new Set([
+          gatewayModel,
+          "alibaba/qwen3.5-plus",
+          "alibaba/qwen3.5-flash",
+        ])];
+        for (const selectedModel of modelCandidates) {
+          try {
+            const candidate = await requestModel(selectedModel);
+            if (candidate.ok && candidate.body) {
+              res = candidate;
+              if (selectedModel !== gatewayModel) {
+                console.info("[humi-chat] failover model selected", selectedModel);
+              }
+              break;
+            }
+            const errorText = await candidate.text().catch(() => "");
+            console.warn("[humi-chat] model unavailable; trying next fallback", {
+              model: selectedModel,
+              status: candidate.status,
+              detail: errorText.slice(0, 300),
+            });
+          } catch (error) {
+            console.warn("[humi-chat] model request failed; trying next fallback", {
+              model: selectedModel,
+              error: error instanceof Error ? error.message : "Unknown error",
+            });
           }
-        } catch (error) {
-          console.error("[humi-chat] AI Gateway request failed", error);
-          return new Response("HUMI AI is temporarily unavailable. Please try again in a moment.", { status: 503 });
         }
 
-        if (!res.ok || !res.body) {
-          const errorText = await res.text().catch(() => "");
-          console.error("[humi-chat] AI Gateway error", res.status, errorText.slice(0, 800));
+        if (!res?.ok || !res.body) {
+          console.error("[humi-chat] all configured model routes failed");
           return new Response("HUMI AI is temporarily unavailable. Please try again in a moment.", { status: 503 });
         }
 
