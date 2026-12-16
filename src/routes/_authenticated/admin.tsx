@@ -870,6 +870,7 @@ type PaymentRow = {
 
 function RevenuePanel() {
   const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const [subscriptions, setSubscriptions] = useState<{ user_id: string; tier: string; status: string; expires_at: string }[]>([]);
   const [profiles, setProfiles] = useState<Record<string, { full_name: string; avatar_url: string | null }>>({});
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "paid" | "created" | "failed" | "cancelled">("all");
@@ -877,13 +878,19 @@ function RevenuePanel() {
 
   const load = async () => {
     setLoading(true);
-    const { data } = await supabase
-      .from("payments")
-      .select("id, user_id, razorpay_order_id, razorpay_payment_id, amount, currency, status, plan_name, created_at")
-      .order("created_at", { ascending: false })
-      .limit(500);
-    const rows = (data ?? []) as PaymentRow[];
+    const [paymentResult, subscriptionResult] = await Promise.all([
+      supabase.from("payments")
+        .select("id, user_id, razorpay_order_id, razorpay_payment_id, amount, currency, status, plan_name, created_at")
+        .order("created_at", { ascending: false }).limit(500),
+      supabase.from("subscriptions")
+        .select("user_id, tier, status, expires_at")
+        .order("expires_at", { ascending: false }).limit(1000),
+    ]);
+    if (paymentResult.error) toast.error("Could not load payments: " + paymentResult.error.message);
+    if (subscriptionResult.error) toast.error("Could not load subscriptions: " + subscriptionResult.error.message);
+    const rows = (paymentResult.data ?? []) as PaymentRow[];
     setPayments(rows);
+    setSubscriptions(subscriptionResult.data ?? []);
     const ids = Array.from(new Set(rows.map((r) => r.user_id)));
     if (ids.length) {
       const { data: profs } = await supabase.from("profiles").select("id, full_name, avatar_url").in("id", ids);
@@ -906,9 +913,11 @@ function RevenuePanel() {
   const monthlyPaid = paid.filter((p) => new Date(p.created_at) >= monthStart);
   const totalRevenue = paid.reduce((s, p) => s + p.amount, 0) / 100;
   const monthlyRevenue = monthlyPaid.reduce((s, p) => s + p.amount, 0) / 100;
-  const proSubs = new Set(paid.filter((p) => /pro/i.test(p.plan_name)).map((p) => p.user_id)).size;
-  const ngoSubs = new Set(paid.filter((p) => /ngo/i.test(p.plan_name)).map((p) => p.user_id)).size;
-  const totalSubs = proSubs + ngoSubs;
+  const activeSubscriptions = subscriptions.filter((s) => s.status === "active" && new Date(s.expires_at).getTime() > now.getTime());
+  const totalSubs = activeSubscriptions.length;
+  const activeUsers = new Set(activeSubscriptions.map((s) => s.user_id)).size;
+  const proSubs = new Set(activeSubscriptions.filter((s) => ["pro", "business_pro", "business_growth"].includes(s.tier)).map((s) => s.user_id)).size;
+  const ngoSubs = new Set(activeSubscriptions.filter((s) => s.tier === "ngo").map((s) => s.user_id)).size;
   const failedCount = payments.filter((p) => p.status === "failed").length;
 
   const filtered = payments.filter((p) => {
@@ -949,15 +958,16 @@ function RevenuePanel() {
   const stats = [
     { label: "Total Revenue", value: `₹${totalRevenue.toLocaleString("en-IN")}`, tone: "from-emerald-400 to-teal-500" },
     { label: "This Month", value: `₹${monthlyRevenue.toLocaleString("en-IN")}`, tone: "from-blue-400 to-indigo-500" },
-    { label: "Total Subscribers", value: totalSubs, tone: "from-violet-400 to-fuchsia-500" },
-    { label: "Pro Subscribers", value: proSubs, tone: "from-amber-400 to-orange-500" },
-    { label: "NGO Subscribers", value: ngoSubs, tone: "from-emerald-400 to-green-500" },
+    { label: "Active Subscriptions", value: totalSubs, tone: "from-violet-400 to-fuchsia-500" },
+    { label: "Active Premium Users", value: activeUsers, tone: "from-blue-400 to-indigo-500" },
+    { label: "Pro / Business Pro", value: proSubs, tone: "from-amber-400 to-orange-500" },
+    { label: "NGO Partners", value: ngoSubs, tone: "from-emerald-400 to-green-500" },
     { label: "Failed Payments", value: failedCount, tone: "from-rose-400 to-red-500" },
   ];
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
         {stats.map((s) => (
           <div key={s.label} className="relative rounded-2xl border border-border bg-card p-4 overflow-hidden">
             <div className={`absolute -top-6 -right-6 h-16 w-16 rounded-full bg-gradient-to-br ${s.tone} opacity-20 blur-2xl`} />
