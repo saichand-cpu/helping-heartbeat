@@ -57,6 +57,29 @@ function CreatePostPage() {
       .finally(() => setLoadingPlan(false));
   }, [user]);
 
+  useEffect(() => {
+    const raw = sessionStorage.getItem("humi:prefill:post");
+    if (!raw) return;
+    sessionStorage.removeItem("humi:prefill:post");
+    try {
+      const draft = JSON.parse(raw) as Partial<{
+        sector: string; title: string; company: string; location: string;
+        salary: string; details: string; tags: string[];
+      }>;
+      const validSector = SECTORS.some((item) => item.key === draft.sector);
+      if (validSector) setSector(draft.sector as Sector);
+      if (draft.title) setTitle(draft.title.slice(0, 160));
+      if (draft.company) setCompany(draft.company.slice(0, 160));
+      if (draft.location) setLocation(draft.location.slice(0, 160));
+      if (draft.salary) setSalary(draft.salary.slice(0, 100));
+      if (draft.details) setDetails(draft.details.slice(0, 5000));
+      if (Array.isArray(draft.tags)) setTags(draft.tags.filter((tag) => typeof tag === "string").slice(0, 6));
+      toast.success("HUMI prepared a post draft. Review and edit it before publishing.");
+    } catch {
+      toast.error("The HUMI post draft could not be loaded. You can start a new post.");
+    }
+  }, []);
+
   const addTag = () => {
     const value = tagInput.trim().replace(/^#/, "");
     if (!value || tags.includes(value) || tags.length >= 6) return;
