@@ -81,8 +81,12 @@ export function SubscriptionPanel() {
     if (!confirm("Cancel your subscription? Your benefits stay active until the current period ends.")) return;
     setCancelling(true);
     try {
-      await cancel();
-      toast.success("Subscription cancelled — benefits remain until expiry.");
+      if (sub?.razorpay_subscription_id) {
+        await cancelRazorpay({ data: { razorpay_subscription_id: sub.razorpay_subscription_id, cancel_at_period_end: true } });
+      } else {
+        await cancel();
+      }
+      toast.success("Subscription cancellation scheduled — benefits remain until expiry.");
       await load();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to cancel");
