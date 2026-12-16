@@ -78,6 +78,8 @@ function splitActions(raw: string): { text: string; actions: HumiAction[] } {
 const ACTION_ICON: Record<string, typeof Sparkles> = {
   create_request: HeartHandshake,
   create_post: Newspaper,
+  open_post_composer: Newspaper,
+  open_request_composer: HeartHandshake,
   emergency_request: ShieldAlert,
   find_helpers: Users,
   find_ngos: Building2,
@@ -404,6 +406,12 @@ export function HumiWorkspace({ threadId }: { threadId?: string }) {
         await navigate({ to: "/create-post" });
         break;
       }
+      case "open_request_composer":
+        await navigate({ to: "/requests/new" });
+        break;
+      case "open_post_composer":
+        await navigate({ to: "/create-post" });
+        break;
       case "find_helpers":
       case "find_ngos": {
         sessionStorage.setItem("humi:prefill:search", p.q ?? "");
