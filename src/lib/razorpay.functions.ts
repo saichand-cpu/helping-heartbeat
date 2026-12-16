@@ -53,20 +53,22 @@ export const createRazorpayOrder = createServerFn({ method: "POST" })
         .eq("is_active", true)
         .maybeSingle();
       if (error) await log(null, userId, "plan.lookup_failed", "warn", error.message);
-      if (row) {
-        if (row.price_cents !== canonical.price_cents || (row.currency ?? "INR") !== "INR") {
-          await log(null, userId, "plan.configuration_invalid", "error", "Premium plan price/currency does not match canonical configuration", { plan: planKey, db_price_cents: row.price_cents, expected_price_cents: canonical.price_cents, currency: row.currency });
-          throw new Error("Payment plan is temporarily unavailable. Please try again later.");
-        }
-        plan = row;
-      } else {
-        plan = { id: null, name: canonical.name, price_cents: canonical.price_cents, currency: "INR" };
+      if (!row) {
+        throw new Error("This subscription plan is not currently available. Please contact HumanLink support.");
       }
+      if (row.price_cents !== canonical.price_cents || (row.currency ?? "INR") !== "INR") {
+        await log(null, userId, "plan.configuration_invalid", "error", "Premium plan price/currency does not match canonical configuration", { plan: planKey, db_price_cents: row.price_cents, expected_price_cents: canonical.price_cents, currency: row.currency });
+        throw new Error("Payment plan is temporarily unavailable. Please try again later.");
+      }
+      plan = row;
     } else if (data.plan_id && /^[0-9a-f-]{36}$/i.test(data.plan_id)) {
       const { data: row } = await supabase.from("premium_plans").select("id, name, price_cents, currency, is_active").eq("id", data.plan_id).maybeSingle();
       if (row?.is_active) {
-        const supported = (Object.values(CANONICAL_PLANS) as { price_cents: number }[]).some((p) => p.price_cents === row.price_cents);
-        if (supported && (row.currency ?? "INR") === "INR") plan = row;
+        const canonical = (Object.entries(CANONICAL_PLANS) as [PlanKey, (typeof CANONICAL_PLANS)[PlanKey]][])
+          .find(([, candidate]) => candidate.name === row.name)?.[1];
+        if (canonical && row.price_cents === canonical.price_cents && (row.currency ?? "INR") === "INR") {
+          plan = row;
+        }
       }
     }
 
@@ -111,10 +113,13 @@ export const verifyRazorpayPayment = createServerFn({ method: "POST" })
     const givenBytes = Buffer.from(given, "utf8");
     const ok = expectedBytes.length === givenBytes.length && timingSafeEqual(expectedBytes, givenBytes);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: payment, error: paymentErr } = await supabaseAdmin.from("payments").select("id, user_id, plan_id, plan_name, amount, currency, status").eq("razorpay_order_id", data.razorpay_order_id).maybeSingle();
+    const { data: payment, error: paymentErr } = await supabaseAdmin.from("payments").select("id, user_id, plan_id, plan_name, amount, currency, status, razorpay_payment_id").eq("razorpay_order_id", data.razorpay_order_id).maybeSingle();
     if (paymentErr) { await log(null, userId, "verify.lookup_failed", "error", paymentErr.message); throw new Error("Could not load payment record"); }
     if (!payment) throw new Error("Unknown order");
     if (payment.user_id !== userId) throw new Error("Not your payment");
+    if (payment.status === "paid" && payment.razorpay_payment_id !== data.razorpay_payment_id) {
+      throw new Error("This order was already verified against a different Razorpay payment");
+    }
     if (payment.status === "paid") {
       const { data: existingSubscription, error: existingSubscriptionErr } = await supabaseAdmin
         .from("subscriptions")
@@ -291,7 +296,10 @@ export const createRazorpaySubscription = createServerFn({ method: "POST" })
       razorpayPlanId = created?.id;
       if (!razorpayPlanId) throw new Error("Razorpay did not return a subscription plan ID");
       const { error: savePlanErr } = await supabaseAdmin.from("premium_plans").update({ razorpay_plan_id: razorpayPlanId }).eq("id", plan.id);
-      if (savePlanErr) await log(null, context.userId, "subscription.plan_id_save_failed", "warn", savePlanErr.message);
+      if (savePlanErr) {
+        await log(null, context.userId, "subscription.plan_id_save_failed", "error", savePlanErr.message, { razorpay_plan_id: razorpayPlanId });
+        throw new Error("The subscription plan was created but could not be safely saved. Please retry or contact support before proceeding.");
+      }
     }
 
     const existing = await supabaseAdmin
@@ -303,6 +311,10 @@ export const createRazorpaySubscription = createServerFn({ method: "POST" })
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
+    if (existing.error) {
+      await log(null, context.userId, "subscription.existing_lookup_failed", "error", existing.error.message);
+      throw new Error("Could not verify your existing subscription. Please retry.");
+    }
     if (existing.data?.razorpay_subscription_id) {
       return { subscription_id: existing.data.razorpay_subscription_id, plan_name: canonical.name, key_id: keyId, existing: true };
     }
