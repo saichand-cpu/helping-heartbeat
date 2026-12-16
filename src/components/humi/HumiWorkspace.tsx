@@ -42,6 +42,8 @@ const STARTERS = [
   { icon: Users, label: "Find nearby helpers", text: "Help me find relevant helpers or NGOs for my situation and explain how to contact them." },
   { icon: Sparkles, label: "Plan my week", text: "Plan my week around my goals and give me a daily schedule." },
   { icon: Building2, label: "Grow my business", text: "Build a 30-day marketing plan for my small business." },
+  { icon: Sparkles, label: "Compare plans", text: "Explain HumanLink plans, what stays free, and help me choose whether I need a paid plan." },
+  { icon: ShieldAlert, label: "Resolve an issue", text: "Help me troubleshoot a HumanLink account, payment, safety, or posting issue and show me the right support route." },
 ];
 
 async function fileToAttachment(file: File): Promise<HumiAttachment> {
@@ -88,6 +90,8 @@ const ACTION_ICON: Record<string, typeof Sparkles> = {
   open_feed: Newspaper,
   open_messages: MessageCircle,
   open_leaderboard: Trophy,
+  open_pricing: Sparkles,
+  open_dashboard: Users,
   prompt: ArrowRight,
 };
 
@@ -434,6 +438,12 @@ export function HumiWorkspace({ threadId }: { threadId?: string }) {
         break;
       case "open_leaderboard":
         await navigate({ to: "/leaderboard" });
+        break;
+      case "open_pricing":
+        await navigate({ to: "/pricing" });
+        break;
+      case "open_dashboard":
+        await navigate({ to: "/dashboard" });
         break;
       case "prompt":
       default:
