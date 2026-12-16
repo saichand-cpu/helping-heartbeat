@@ -150,6 +150,7 @@ export const ACTIONS_DELIMITER = "§§ACTIONS§§";
 
 export type HumiActionKind =
   | "create_request"
+  | "create_post"
   | "emergency_request"
   | "find_helpers"
   | "find_ngos"
