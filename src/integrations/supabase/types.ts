@@ -1926,6 +1926,43 @@ export type Database = {
         }
         Relationships: []
       }
+      razorpay_webhook_events: {
+        Row: {
+          attempt_count: number
+          event_id: string
+          event_name: string
+          last_error: string | null
+          payload_hash: string
+          processed_at: string | null
+          received_at: string
+          status: string
+          subscription_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_count?: number
+          event_id: string
+          event_name: string
+          last_error?: string | null
+          payload_hash: string
+          processed_at?: string | null
+          received_at?: string
+          status?: string
+          subscription_id?: string | null
+        }
+        Update: {
+          attempt_count?: number
+          event_id?: string
+          event_name?: string
+          last_error?: string | null
+          payload_hash?: string
+          processed_at?: string | null
+          received_at?: string
+          status?: string
+          subscription_id?: string | null
+        }
+        Relationships: []
+      }
       refunds: {
         Row: {
           amount: number
@@ -2637,9 +2674,50 @@ export type Database = {
         }
       }
       gen_ref_code: { Args: { _prefix: string }; Returns: string }
+      moderate_reported_user: {
+        Args: {
+          _reason?: string
+          _report_id: string
+          _suspend: boolean
+          _target_user_id: string
+        }
+        Returns: boolean
+      }
+      register_mobile_push_token: {
+        Args: { _app_version?: string; _platform: string; _token: string }
+        Returns: boolean
+      }
       respond_to_help_offer: {
         Args: { p_decision: string; p_offer_id: string }
         Returns: Json
+      }
+      review_organization_verification: {
+        Args: { _admin_notes?: string; _decision: string; _request_id: string }
+        Returns: {
+          admin_notes: string | null
+          contact_name: string | null
+          contact_phone: string | null
+          country: string | null
+          created_at: string
+          document_url: string | null
+          id: string
+          kind: string
+          notes: string | null
+          organization_name: string | null
+          registration_number: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          user_id: string
+          website_url: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "verification_requests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
     }
     Enums: {
