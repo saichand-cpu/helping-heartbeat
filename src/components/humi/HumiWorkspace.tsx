@@ -44,6 +44,7 @@ const STARTERS = [
   { icon: Building2, label: "Grow my business", text: "Build a 30-day marketing plan for my small business." },
   { icon: Sparkles, label: "Compare plans", text: "Explain HumanLink plans, what stays free, and help me choose whether I need a paid plan." },
   { icon: ShieldAlert, label: "Resolve an issue", text: "Help me troubleshoot a HumanLink account, payment, safety, or posting issue and show me the right support route." },
+  { icon: Building2, label: "Verify my organization", text: "Explain the NGO and business verification process and open the secure verification form." },
 ];
 
 async function fileToAttachment(file: File): Promise<HumiAttachment> {
@@ -92,6 +93,7 @@ const ACTION_ICON: Record<string, typeof Sparkles> = {
   open_leaderboard: Trophy,
   open_pricing: Sparkles,
   open_dashboard: Users,
+  open_verification: Building2,
   prompt: ArrowRight,
 };
 
@@ -444,6 +446,9 @@ export function HumiWorkspace({ threadId }: { threadId?: string }) {
         break;
       case "open_dashboard":
         await navigate({ to: "/dashboard" });
+        break;
+      case "open_verification":
+        await navigate({ to: "/verification" });
         break;
       case "prompt":
       default:
