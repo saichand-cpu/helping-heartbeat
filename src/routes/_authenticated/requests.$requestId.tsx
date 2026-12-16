@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import {
-  ArrowLeft, MapPin, Clock, AlertTriangle, Heart, PhoneCall, Phone,
+  ArrowLeft, MapPin, Clock, AlertTriangle, Heart, PhoneCall, Phone, Send, CheckCircle2, XCircle,
   GraduationCap, Stethoscope, Utensils, Car, Laptop, Users, Baby, Briefcase, Gift, Siren,
   Award, ShieldCheck, UserRound, Star, Loader2,
 } from "lucide-react";
@@ -255,7 +255,7 @@ function RequestDetailsPage() {
         />
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
+      {request && me && <OfferPanel request={request} currentUserId={me} isOwner={isOwn} onRequestChange={(status, helperId) => setRequest((current) => current ? { ...current, status, helper_id: helperId } as Request : current)} />}\n\n      <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
 
         {/* Request info */}
         <motion.section
@@ -472,5 +472,220 @@ function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; va
       <div className="text-sm font-bold mt-0.5">{value}</div>
       <div className="text-[10px] text-muted-foreground">{label}</div>
     </div>
+  );
+}
+
+
+type HelpOffer = {
+  id: string;
+  helper_id: string;
+  message: string | null;
+  status: "pending" | "accepted" | "declined" | "withdrawn";
+  created_at: string;
+  helper?: { full_name: string | null; avatar_url: string | null; verified: boolean | null } | null;
+};
+
+function OfferPanel({
+  request,
+  currentUserId,
+  isOwner,
+  onRequestChange,
+}: {
+  request: Request;
+  currentUserId: string;
+  isOwner: boolean;
+  onRequestChange: (status: string, helperId: string | null) => void;
+}) {
+  const [offers, setOffers] = useState<HelpOffer[]>([]);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [loadingOffers, setLoadingOffers] = useState(true);
+  const isOpen = request.status === "open";
+
+  const loadOffers = useCallback(async () => {
+    if (!isOwner) { setLoadingOffers(false); return; }
+    setLoadingOffers(true);
+    const { data, error } = await supabase
+      .from("request_offers")
+      .select("id, helper_id, message, status, created_at")
+      .eq("request_id", request.id)
+      .order("created_at", { ascending: false });
+    if (error) {
+      toast.error("Could not load offers");
+      setLoadingOffers(false);
+      return;
+    }
+    const rows = (data ?? []) as HelpOffer[];
+    const helperIds = [...new Set(rows.map((offer) => offer.helper_id))];
+    const { data: profiles } = helperIds.length
+      ? await supabase.from("profiles").select("id, full_name, avatar_url, verified").in("id", helperIds)
+      : { data: [] as { id: string; full_name: string | null; avatar_url: string | null; verified: boolean | null }[] };
+    const byId = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
+    setOffers(rows.map((offer) => ({ ...offer, helper: byId.get(offer.helper_id) ?? null })));
+    setLoadingOffers(false);
+  }, [isOwner, request.id]);
+
+  useEffect(() => { void loadOffers(); }, [loadOffers]);
+
+  const submitOffer = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!isOpen || currentUserId === request.requester_id) return;
+    setBusy(true);
+    const { error } = await supabase.from("request_offers").insert({
+      request_id: request.id,
+      helper_id: currentUserId,
+      message: message.trim(),
+    });
+    setBusy(false);
+    if (error) {
+      toast.error(error.code === "23505" ? "You have already offered help on this request." : error.message || "Could not send your offer");
+      return;
+    }
+    setMessage("");
+    toast.success("Your offer has been sent to the requester.");
+  };
+
+  const respond = async (offer: HelpOffer, decision: "accepted" | "declined") => {
+    if (!isOwner || offer.status !== "pending" || busy) return;
+    setBusy(true);
+    if (decision === "accepted") {
+      // Conditional update ensures only one helper can be assigned if two responses race.
+      const { data, error } = await supabase
+        .from("help_requests")
+        .update({ status: "accepted", helper_id: offer.helper_id })
+        .eq("id", request.id)
+        .eq("requester_id", currentUserId)
+        .eq("status", "open")
+        .is("helper_id", null)
+        .select("id")
+        .maybeSingle();
+      if (error || !data) {
+        setBusy(false);
+        toast.error("This request is no longer open. Refresh to see its latest status.");
+        return;
+      }
+      const { error: offerError } = await supabase
+        .from("request_offers")
+        .update({ status: "accepted" })
+        .eq("id", offer.id)
+        .eq("request_id", request.id)
+        .eq("status", "pending");
+      if (offerError) {
+        setBusy(false);
+        toast.error("The helper was assigned, but the offer status could not be updated. Please contact support.");
+        onRequestChange("accepted", offer.helper_id);
+        await loadOffers();
+        return;
+      }
+      onRequestChange("accepted", offer.helper_id);
+      toast.success("Helper accepted. You can now coordinate in chat.");
+    } else {
+      const { error } = await supabase
+        .from("request_offers")
+        .update({ status: "declined" })
+        .eq("id", offer.id)
+        .eq("request_id", request.id)
+        .eq("status", "pending");
+      if (error) toast.error("Could not decline this offer");
+      else toast.success("Offer declined");
+    }
+    setBusy(false);
+    await loadOffers();
+  };
+
+  const completeRequest = async () => {
+    if (busy || request.status !== "accepted") return;
+    setBusy(true);
+    const { data, error } = await supabase
+      .from("help_requests")
+      .update({ status: "completed" })
+      .eq("id", request.id)
+      .eq("status", "accepted")
+      .select("id")
+      .maybeSingle();
+    setBusy(false);
+    if (error || !data) {
+      toast.error("Could not complete this request. Refresh and try again.");
+      return;
+    }
+    onRequestChange("completed", request.helper_id ?? null);
+    toast.success("Request marked as completed. Thank you for helping humanity.");
+  };
+
+  return (
+    <section className="rounded-3xl bg-card border border-border p-5 shadow-soft space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="font-semibold text-lg">{isOwner ? "People offering help" : "Offer to help"}</h2>
+          <p className="text-xs text-muted-foreground">
+            {isOwner ? "Review offers and choose a helper." : "Send a short message explaining how you can help."}
+          </p>
+        </div>
+        {isOwner && <Badge variant="outline">{offers.length} {offers.length === 1 ? "offer" : "offers"}</Badge>}
+      </div>
+
+      {!isOwner && isOpen && currentUserId !== request.requester_id && (
+        <form onSubmit={submitOffer} className="space-y-3">
+          <textarea
+            value={message}
+            onChange={(event) => setMessage(event.target.value)}
+            maxLength={500}
+            rows={3}
+            placeholder="Tell the requester how you can help (max 500 characters)…"
+            className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/40"
+          />
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs text-muted-foreground">{message.length}/500</span>
+            <Button type="submit" size="sm" disabled={busy}>
+              {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
+              Send offer
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {!isOwner && !isOpen && (
+        <p className="text-sm text-muted-foreground">This request is no longer accepting new offers.</p>
+      )}
+
+      {isOwner && loadingOffers && <Skeleton className="h-20 w-full rounded-xl" />}
+      {isOwner && !loadingOffers && offers.length === 0 && (
+        <p className="text-sm text-muted-foreground rounded-xl bg-muted/50 p-4">No offers yet. Helpers who respond will appear here.</p>
+      )}
+      {isOwner && offers.map((offer) => (
+        <div key={offer.id} className="rounded-2xl border border-border p-4 space-y-3">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-full bg-accent overflow-hidden grid place-items-center text-primary font-semibold">
+              {offer.helper?.avatar_url
+                ? <img src={offer.helper.avatar_url} alt="" className="h-full w-full object-cover" />
+                : (offer.helper?.full_name || "H").charAt(0).toUpperCase()}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="font-medium text-sm">{offer.helper?.full_name || "HumanLink member"}</div>
+              <div className="text-xs text-muted-foreground">{new Date(offer.created_at).toLocaleString()}</div>
+            </div>
+            <Badge variant="outline" className="capitalize">{offer.status}</Badge>
+          </div>
+          {offer.message && <p className="text-sm whitespace-pre-wrap">{offer.message}</p>}
+          {offer.status === "pending" && isOpen && (
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" disabled={busy} onClick={() => void respond(offer, "accepted")}>
+                <CheckCircle2 className="h-4 w-4 mr-1" /> Accept helper
+              </Button>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => void respond(offer, "declined")}>
+                <XCircle className="h-4 w-4 mr-1" /> Decline
+              </Button>
+            </div>
+          )}
+        </div>
+      ))}
+
+      {isOwner && request.status === "accepted" && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-accent/50 p-3">
+          <p className="text-sm">When the help is delivered, mark this request complete.</p>
+          <Button size="sm" disabled={busy} onClick={() => void completeRequest()}>Mark completed</Button>
+        </div>
+      )}
+    </section>
   );
 }
