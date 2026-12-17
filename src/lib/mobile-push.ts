@@ -6,6 +6,21 @@ const HUMANLINK_ALL_USERS_TOPIC = "humanlink-all-users";
 let nativeReady = false;
 let registeredToken = "";
 
+function navigateToNotificationTarget(value: unknown) {
+  // Push payloads are external input. Only allow app-local absolute paths;
+  // reject protocol-relative, javascript:, and external URLs.
+  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return;
+
+  try {
+    const target = new URL(value, window.location.origin);
+    if (target.origin !== window.location.origin) return;
+
+    window.location.assign(`${target.pathname}${target.search}${target.hash}`);
+  } catch {
+    // Ignore malformed notification destinations rather than navigating.
+  }
+}
+
 async function registerToken(token: string, accessToken: string, userId: string) {
   const registrationKey = `${userId}:${token}`;
   if (!token || !accessToken || !userId || registrationKey === registeredToken) return;
@@ -46,10 +61,7 @@ export async function initializeMobilePushNotifications(accessToken?: string, us
       });
 
       await FirebaseMessaging.addListener("notificationActionPerformed", (event) => {
-        const url = event.notification.data?.url;
-        if (typeof url === "string" && url.length > 0) {
-          window.location.href = url;
-        }
+        navigateToNotificationTarget(event.notification.data?.url);
       });
 
       nativeReady = true;
