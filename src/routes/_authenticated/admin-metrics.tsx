@@ -77,10 +77,10 @@ function MetricsContent() {
           </div>
           <p className="text-muted-foreground text-sm">Today vs past 7 days, with an AI briefing from HUMI.</p>
         </div>
-        <Button onClick={() => refetch()} disabled={isFetching} variant="outline">
+        <div className="flex flex-wrap gap-2"><Link to="/admin-global"><Button variant="outline">Global operations</Button></Link><Button onClick={() => refetch()} disabled={isFetching} variant="outline">
           <RefreshCw className={`h-4 w-4 mr-1 ${isFetching ? "animate-spin" : ""}`} />
           Refresh
-        </Button>
+        </Button></div>
       </header>
 
       <HumiBriefing data={data} loading={isLoading} error={error as Error | null} />
