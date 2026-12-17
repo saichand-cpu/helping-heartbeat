@@ -24,6 +24,7 @@ const columns = [
     links: [
       { to: "/auth" as const, label: "Create account" },
       { to: "/auth" as const, label: "Become a helper" },
+      { to: "/earn-with-humanlink" as const, label: "Earn with HumanLink" },
       { to: "/auth" as const, label: "Sign in" },
     ],
   },
