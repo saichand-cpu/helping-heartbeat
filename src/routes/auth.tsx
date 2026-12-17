@@ -132,6 +132,14 @@ const COOLDOWN_MS = 60_000;
 
 const DYNAMIC_AUTH_ORIGIN = typeof window !== "undefined" ? window.location.origin : "";
 
+async function applyPendingPartnerReferral() {
+  if (typeof window === "undefined") return;
+  const code = window.localStorage.getItem("humanlink_partner_referral");
+  if (!code) return;
+  const { error } = await (supabase as any).rpc("attribute_humanlink_referral", { _referral_code: code });
+  if (!error) window.localStorage.removeItem("humanlink_partner_referral");
+}
+
 /** Ensure we never render a raw object, number, or empty string to users. */
 function normalizeAuthError(err: unknown, fallback = "Something went wrong. Please try again."): string {
   if (err === null || err === undefined) return fallback;
@@ -271,6 +279,7 @@ function EmailAuthFlow() {
 
         // Auto-confirmed users get a session immediately — log them straight in.
         if (data.session) {
+          await applyPendingPartnerReferral();
           clearCooldown();
           toast.success("Welcome to HumanLink");
           navigate({ to: "/dashboard" });
@@ -295,6 +304,7 @@ function EmailAuthFlow() {
           setMode("signin");
           return;
         }
+        await applyPendingPartnerReferral();
         clearCooldown();
         toast.success("Welcome to HumanLink");
         navigate({ to: "/dashboard" });
@@ -314,6 +324,7 @@ function EmailAuthFlow() {
           }
           return;
         }
+        await applyPendingPartnerReferral();
         clearCooldown();
         toast.success("Welcome back");
         navigate({ to: "/dashboard" });
