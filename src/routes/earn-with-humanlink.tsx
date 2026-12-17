@@ -43,11 +43,11 @@ function EarnWithHumanLink() {
       </section>
 
       <section className="grid gap-4 md:grid-cols-3">
-        {[
-          [Users, "For people", "Students, professionals, freelancers and community members who want a flexible, independent sales opportunity.", "from-sky-500/15 to-blue-500/5"],
-          [HeartHandshake, "For organisations", "Introduce suitable NGOs, community groups and local businesses to relevant HumanLink services.", "from-emerald-500/15 to-teal-500/5"],
-          [Wallet, "For partners", "Track referral activity, verified sales, commissions, payout requests and payment history.", "from-amber-500/20 to-orange-500/5"],
-        ].map(([Icon, title, body, gradient]) => <article key={title as string} className={`rounded-3xl border bg-gradient-to-br ${gradient} p-6`}><Icon className="h-7 w-7 text-primary" /><h2 className="mt-4 text-xl font-semibold">{title as string}</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">{body as string}</p></article>)}
+        {([
+          { icon: Users, title: "For people", body: "Students, professionals, freelancers and community members who want a flexible, independent sales opportunity.", gradient: "from-sky-500/15 to-blue-500/5" },
+          { icon: HeartHandshake, title: "For organisations", body: "Introduce suitable NGOs, community groups and local businesses to relevant HumanLink services.", gradient: "from-emerald-500/15 to-teal-500/5" },
+          { icon: Wallet, title: "For partners", body: "Track referral activity, verified sales, commissions, payout requests and payment history.", gradient: "from-amber-500/20 to-orange-500/5" },
+        ] as const).map((item) => <article key={item.title} className={`rounded-3xl border bg-gradient-to-br ${item.gradient} p-6`}><item.icon className="h-7 w-7 text-primary" /><h2 className="mt-4 text-xl font-semibold">{item.title}</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">{item.body}</p></article>)}
       </section>
 
       <section className="space-y-6">
