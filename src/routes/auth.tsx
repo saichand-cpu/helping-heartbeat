@@ -31,15 +31,10 @@ function AuthPage() {
     if (queryCode && /^[A-Z0-9]{4,20}$/i.test(queryCode.trim())) {
       window.localStorage.setItem("humanlink_partner_referral", queryCode.trim().toUpperCase());
     }
-    const referralCode = window.localStorage.getItem("humanlink_partner_referral");
-    supabase.auth.getSession().then(async ({ data }) => {
+    supabase.auth.getSession().then(({ data }) => {
       if (data.session) {
-        if (referralCode) {
-          const { error } = await (supabase as any).rpc("attribute_humanlink_referral", {
-            _referral_code: referralCode,
-          });
-          if (!error) window.localStorage.removeItem("humanlink_partner_referral");
-        }
+        // Referral attribution is for new sign-ups only, never existing accounts.
+        window.localStorage.removeItem("humanlink_partner_referral");
         navigate({ to: "/dashboard" });
       }
     });
@@ -132,13 +127,6 @@ const COOLDOWN_MS = 60_000;
 
 const DYNAMIC_AUTH_ORIGIN = typeof window !== "undefined" ? window.location.origin : "";
 
-async function applyPendingPartnerReferral() {
-  if (typeof window === "undefined") return;
-  const code = window.localStorage.getItem("humanlink_partner_referral");
-  if (!code) return;
-  const { error } = await (supabase as any).rpc("attribute_humanlink_referral", { _referral_code: code });
-  if (!error) window.localStorage.removeItem("humanlink_partner_referral");
-}
 
 /** Ensure we never render a raw object, number, or empty string to users. */
 function normalizeAuthError(err: unknown, fallback = "Something went wrong. Please try again."): string {
@@ -277,9 +265,10 @@ function EmailAuthFlow() {
           return;
         }
 
+        // The signup trigger captures the referral code from trusted signup metadata.
+        if (typeof window !== "undefined") window.localStorage.removeItem("humanlink_partner_referral");
         // Auto-confirmed users get a session immediately — log them straight in.
         if (data.session) {
-          await applyPendingPartnerReferral();
           clearCooldown();
           toast.success("Welcome to HumanLink");
           navigate({ to: "/dashboard" });
@@ -304,7 +293,7 @@ function EmailAuthFlow() {
           setMode("signin");
           return;
         }
-        await applyPendingPartnerReferral();
+        window.localStorage.removeItem("humanlink_partner_referral");
         clearCooldown();
         toast.success("Welcome to HumanLink");
         navigate({ to: "/dashboard" });
@@ -324,7 +313,7 @@ function EmailAuthFlow() {
           }
           return;
         }
-        await applyPendingPartnerReferral();
+        window.localStorage.removeItem("humanlink_partner_referral");
         clearCooldown();
         toast.success("Welcome back");
         navigate({ to: "/dashboard" });
