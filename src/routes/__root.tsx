@@ -199,7 +199,7 @@ function RootComponent() {
       router.invalidate();
       if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
       if (event === "SIGNED_IN" && session?.access_token) {
-        void initializeMobilePushNotifications(session.access_token);
+        void initializeMobilePushNotifications(session.access_token, session.user.id);
       }
     });
     return () => sub.subscription.unsubscribe();
@@ -207,7 +207,7 @@ function RootComponent() {
 
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => {
-      void initializeMobilePushNotifications(data.session?.access_token);
+      void initializeMobilePushNotifications(data.session?.access_token, data.session?.user.id);
     });
   }, []);
 
