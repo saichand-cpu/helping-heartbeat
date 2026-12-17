@@ -4,6 +4,7 @@ import { BadgeCheck, Banknote, Copy, ExternalLink, Gift, Handshake, Link2, Loade
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 
@@ -28,12 +29,17 @@ function PartnerPage() {
   const [busy, setBusy] = useState(false);
   const [applicationNote, setApplicationNote] = useState("");
   const [payoutNote, setPayoutNote] = useState("");
+  const [upiId, setUpiId] = useState("");
+  const [savingUpi, setSavingUpi] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     const { data, error } = await (supabase as any).rpc("get_humanlink_partner_dashboard");
     if (error) toast.error(error.message);
-    else setDashboard(data as Dashboard);
+    else {
+      setDashboard(data as Dashboard);
+      setUpiId((data as Dashboard)?.profile?.payout_upi_id ?? "");
+    }
     setLoading(false);
   }, []);
 
@@ -45,6 +51,15 @@ function PartnerPage() {
     setBusy(false);
     if (error) { toast.error(error.message); return; }
     toast.success("Partner application submitted. Your referral link will unlock after approval.");
+    await load();
+  };
+
+  const saveUpi = async () => {
+    setSavingUpi(true);
+    const { error } = await (supabase as any).rpc("save_humanlink_partner_upi", { _upi_id: upiId.trim() });
+    setSavingUpi(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("UPI ID saved. HumanLink may verify the beneficiary before payout.");
     await load();
   };
 
@@ -65,6 +80,7 @@ function PartnerPage() {
   const commissions = dashboard?.commissions ?? [];
   const payouts = dashboard?.payout_requests ?? [];
   const available = totals?.approved_paise ?? 0;
+  const hasUpi = Boolean(dashboard?.profile?.payout_upi_id);
 
   const copyLink = async () => {
     if (!referralUrl) return;
@@ -135,11 +151,19 @@ function PartnerPage() {
                 {commissions.length ? <div className="space-y-3">{commissions.map((c) => <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"><div><p className="font-medium">{c.plan_name}</p><p className="text-xs text-muted-foreground">Sale {money(c.gross_amount_paise)} · {new Date(c.created_at).toLocaleDateString("en-IN")}</p><p className="text-xs text-muted-foreground">{c.status === "pending" ? `Available after ${new Date(c.available_at).toLocaleDateString("en-IN")}` : c.status}</p></div><p className="font-semibold text-emerald-700">{money(c.commission_amount_paise)}</p></div>)}</div> : <p className="rounded-xl bg-muted/50 p-6 text-center text-sm text-muted-foreground">No commissions yet. Share your referral link to get started.</p>}
               </div>
               <div className="rounded-3xl border bg-card p-5 shadow-soft">
+                <h2 className="text-lg font-semibold">Your payout UPI ID</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Add the UPI ID that should receive your commission. Check it carefully; a payout request stores a snapshot of this ID.</p>
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                  <Input value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="yourname@bank" maxLength={100} autoComplete="off" />
+                  <Button variant="outline" onClick={saveUpi} disabled={savingUpi || !upiId.trim()}>{savingUpi ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save UPI ID</Button>
+                </div>
+                {hasUpi && <p className="mt-2 text-xs text-emerald-700">Saved UPI ID: {dashboard?.profile?.payout_upi_id}</p>}
+                <div className="my-5 border-t" />
                 <h2 className="text-lg font-semibold">Request a payout</h2><p className="mt-1 text-sm text-muted-foreground">Minimum request ₹500. Only approved, matured commissions can be requested.</p>
                 <div className="mt-4 rounded-2xl bg-emerald-500/10 p-4"><p className="text-xs text-muted-foreground">Available to request</p><p className="text-3xl font-bold text-emerald-700">{money(available)}</p></div>
                 <label className="mb-2 mt-4 block text-sm font-medium">Note for the payout team (optional)</label><Textarea rows={3} maxLength={500} value={payoutNote} onChange={(e) => setPayoutNote(e.target.value)} placeholder="Best time to contact you, or a payout query…" />
-                <Button className="mt-3 w-full rounded-xl" disabled={busy || available < 50000} onClick={requestPayout}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Wallet className="mr-2 h-4 w-4" />} Request {available >= 50000 ? money(available) : "₹500 minimum"}</Button>
-                <p className="mt-2 text-xs text-muted-foreground">Payout details are collected through a verified HumanLink finance process, not displayed publicly in your dashboard.</p>
+                <Button className="mt-3 w-full rounded-xl" disabled={busy || available < 50000 || !hasUpi} onClick={requestPayout}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Wallet className="mr-2 h-4 w-4" />} Request {available >= 50000 ? money(available) : "₹500 minimum"}</Button>
+                <p className="mt-2 text-xs text-muted-foreground">A payout request cannot be submitted until you save a valid UPI ID. HumanLink staff will verify the beneficiary before transferring funds. Never share your UPI PIN or OTP.</p>
               </div>
             </section>
             <section className="rounded-3xl border bg-card p-5 shadow-soft">
