@@ -259,7 +259,7 @@ function EmailAuthFlow() {
             emailRedirectTo: `${DYNAMIC_AUTH_ORIGIN}/`,
             data: {
               full_name: fullName.trim(),
-              phone: phone.trim(),
+              phone: normalizedPhone,
               country: countryCode,
               country_code: countryCode,
               humanlink_referral_code: typeof window !== "undefined"
