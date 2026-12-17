@@ -12,12 +12,15 @@ export const Route = createFileRoute("/_authenticated/partner")({ component: Par
 
 type Commission = { id: string; plan_name: string; gross_amount_paise: number; commission_amount_paise: number; status: string; available_at: string; created_at: string; paid_at: string | null };
 type Payout = { id: string; amount_paise: number; status: string; partner_note: string | null; admin_note: string | null; payout_reference: string | null; requested_at: string; paid_at: string | null };
+type GlobalCommission = { id: string; plan_name: string; gross_amount_minor: number; commission_amount_minor: number; currency: string; status: string; available_at: string; created_at: string; paid_at: string | null };
 type Dashboard = {
   has_application: boolean;
   profile?: { status: string; referral_code: string | null; application_note: string | null; created_at: string; reviewed_at: string | null; payout_upi_id?: string | null };
   referral_count?: number;
   commission_totals?: { pending_paise: number; approved_paise: number; requested_paise: number; paid_paise: number };
   commissions?: Commission[];
+  global_commissions?: GlobalCommission[];
+  global_commission_totals?: { currency: string; status: string; commission_count: number; amount_minor: number }[];
   payout_requests?: Payout[];
 };
 
@@ -78,6 +81,7 @@ function PartnerPage() {
     : "";
   const totals = dashboard?.commission_totals;
   const commissions = dashboard?.commissions ?? [];
+  const globalCommissions = dashboard?.global_commissions ?? [];
   const payouts = dashboard?.payout_requests ?? [];
   const available = totals?.approved_paise ?? 0;
   const hasUpi = Boolean(dashboard?.profile?.payout_upi_id);
@@ -149,6 +153,14 @@ function PartnerPage() {
               <div className="rounded-3xl border bg-card p-5 shadow-soft">
                 <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-semibold">Commission history</h2><Button variant="ghost" size="icon" onClick={() => void load()} aria-label="Refresh"><RefreshCw className="h-4 w-4" /></Button></div>
                 {commissions.length ? <div className="space-y-3">{commissions.map((c) => <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"><div><p className="font-medium">{c.plan_name}</p><p className="text-xs text-muted-foreground">Sale {money(c.gross_amount_paise)} · {new Date(c.created_at).toLocaleDateString("en-IN")}</p><p className="text-xs text-muted-foreground">{c.status === "pending" ? `Available after ${new Date(c.available_at).toLocaleDateString("en-IN")}` : c.status}</p></div><p className="font-semibold text-emerald-700">{money(c.commission_amount_paise)}</p></div>)}</div> : <p className="rounded-xl bg-muted/50 p-6 text-center text-sm text-muted-foreground">No commissions yet. Share your referral link to get started.</p>}
+                {globalCommissions.length > 0 && <div className="mt-5 border-t pt-5">
+                  <h3 className="font-semibold">International commission ledger</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">Foreign-currency commissions are tracked separately. International payout destinations and provider transfers are not enabled yet.</p>
+                  <div className="mt-3 space-y-2">{globalCommissions.map((c) => <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3">
+                    <div><p className="font-medium">{c.plan_name}</p><p className="text-xs text-muted-foreground">Sale {new Intl.NumberFormat("en", { style: "currency", currency: c.currency }).format(Number(c.gross_amount_minor) / 100)} · {new Date(c.created_at).toLocaleDateString()}</p><p className="text-xs text-muted-foreground">{c.status === "pending" ? "Available after " + new Date(c.available_at).toLocaleDateString() : c.status}</p></div>
+                    <p className="font-semibold text-emerald-700">{new Intl.NumberFormat("en", { style: "currency", currency: c.currency }).format(Number(c.commission_amount_minor) / 100)}</p>
+                  </div>)}</div>
+                </div>}
               </div>
               <div className="rounded-3xl border bg-card p-5 shadow-soft">
                 <h2 className="text-lg font-semibold">Your payout UPI ID</h2>

@@ -8,6 +8,7 @@ import { RazorpayCheckoutModal, type TierKey } from "@/components/site/RazorpayC
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 import { usePremium } from "@/hooks/use-premium";
+import { GLOBAL_COUNTRIES, formatGlobalCurrency } from "@/lib/global-markets";
 
 export const Route = createFileRoute("/pricing")({
   head: () => ({
@@ -55,9 +56,12 @@ function Pricing() {
   const { tier, godMode } = usePremium();
   const [openTier, setOpenTier] = useState<TierKey | null>(null);
   const [audience, setAudience] = useState<"all" | "individuals" | "organisations">("all");
+  const [selectedCountry, setSelectedCountry] = useState("IN");
+  const indiaMarket = selectedCountry === "IN";
   const individualKeys: TierKey[] = ["plus", "creator", "volunteer", "professional", "pro"];
   const visiblePlans = PLANS.filter((plan) => audience === "all" || (audience === "individuals" ? individualKeys.includes(plan.key) : !individualKeys.includes(plan.key)));
   const choose = (selected: TierKey) => {
+    if (!indiaMarket) return;
     if (!user) { navigate({ to: "/auth" }); return; }
     setOpenTier(selected);
   };
@@ -72,7 +76,7 @@ function Pricing() {
           </div>
           <h1 className="mt-4 text-4xl font-bold md:text-6xl">Grow with HumanLink. Keep helping free.</h1>
           <p className="mx-auto mt-4 max-w-3xl text-muted-foreground">
-            Affordable monthly subscriptions for individuals, creators, professionals, businesses and organisations. Core help requests, volunteering, donations and community participation are always free.
+            Affordable monthly subscriptions for individuals, creators, professionals, businesses and organisations. Core help requests, offers, volunteering and community participation are always free.
           </p>
         </div>
 
@@ -81,14 +85,19 @@ function Pricing() {
             <HeartHandshake className="h-3.5 w-3.5" /> Community plan · Free forever
           </div>
           <div className="text-lg font-semibold">₹0 / month</div>
-          <p className="mt-1 text-sm text-muted-foreground">Ask for help, offer help, volunteer, donate, join groups, message and use core HUMI assistance without paying.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Ask for help, offer help, volunteer, join groups, message and use core HUMI assistance without paying.</p>
         </div>
 
         <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-2xl font-bold">Plans for every stage</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Transparent monthly pricing in INR for the India launch. Cancel recurring subscriptions from your account.</p>
+            <p className="mt-1 text-sm text-muted-foreground">{indiaMarket ? "Transparent monthly pricing in INR for the India launch." : "International subscriptions are not active in this market yet. No international payment can be collected."} Cancel recurring subscriptions from your account.</p>
           </div>
+          <label className="grid gap-1 text-xs font-medium text-muted-foreground">Your market
+            <select value={selectedCountry} onChange={(e) => setSelectedCountry(e.target.value)} className="min-w-56 rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground">
+              {GLOBAL_COUNTRIES.map((country) => <option key={country.code} value={country.code}>{country.name} · {country.currency}</option>)}
+            </select>
+          </label>
           {user && <div className="rounded-2xl border bg-card px-4 py-3 text-sm"><span className="text-muted-foreground">Current plan:</span> <span className="font-semibold capitalize">{godMode ? "Admin" : tier ?? "free"}</span></div>}
         </div>
 
@@ -114,10 +123,10 @@ function Pricing() {
               <div key={plan.key} className={cn("rounded-3xl border p-6 flex flex-col", accent)}>
                 <div className="text-xs uppercase tracking-wide text-muted-foreground">{plan.audience}</div>
                 <div className="mt-2 flex items-center gap-2 font-semibold"><Icon className="h-5 w-5 text-primary" />{plan.name}</div>
-                <div className="mt-3 text-4xl font-bold">₹{plan.price}<span className="text-sm font-medium text-muted-foreground">/mo</span></div>
+                <div className="mt-3 text-4xl font-bold">{indiaMarket ? formatGlobalCurrency(plan.price * 100, "INR", "en-IN") : "Coming soon"}{indiaMarket && <span className="text-sm font-medium text-muted-foreground">/mo</span>}</div>
                 <p className="mt-2 min-h-10 text-xs text-muted-foreground">{plan.tagline}</p>
                 <ul className="mt-5 space-y-2 text-sm flex-1">{plan.perks.map((perk) => <li key={perk} className="flex gap-2"><Check className="h-4 w-4 shrink-0 text-primary" />{perk}</li>)}</ul>
-                <Button onClick={() => choose(plan.key)} className="mt-6 w-full" disabled={user && tier === plan.key}>{user && tier === plan.key ? "Your current plan" : `Choose plan · ₹${plan.price}/mo`}</Button>
+                <Button onClick={() => choose(plan.key)} className="mt-6 w-full" disabled={!indiaMarket || (user && tier === plan.key)}>{!indiaMarket ? "Not available in this market yet" : user && tier === plan.key ? "Your current plan" : "Choose plan · " + formatGlobalCurrency(plan.price * 100, "INR", "en-IN") + "/mo"}</Button>
               </div>
             );
           })}
@@ -126,7 +135,7 @@ function Pricing() {
         <div className="mx-auto mt-12 max-w-5xl rounded-3xl border bg-card p-6 md:p-8">
           <div className="flex items-center gap-2 text-sm font-semibold"><Crown className="h-4 w-4 text-primary" /> HumanLink promises</div>
           <div className="mt-5 grid gap-4 md:grid-cols-3">
-            <div className="rounded-2xl bg-muted/60 p-4"><div className="font-semibold">Help is never paywalled</div><div className="mt-1 text-xs text-muted-foreground">People can seek help, volunteer and donate on the free community plan.</div></div>
+            <div className="rounded-2xl bg-muted/60 p-4"><div className="font-semibold">Help is never paywalled</div><div className="mt-1 text-xs text-muted-foreground">People can seek help, offer help, volunteer and join communities on the free plan.</div></div>
             <div className="rounded-2xl bg-muted/60 p-4"><div className="font-semibold">Promotions are separate</div><div className="mt-1 text-xs text-muted-foreground">Campaign spend is opt-in, budget-capped and never silently added to a subscription.</div></div>
             <div className="rounded-2xl bg-muted/60 p-4"><div className="font-semibold">Clear subscription controls</div><div className="mt-1 text-xs text-muted-foreground">See your plan, billing status and cancellation options in your account.</div></div>
           </div>
