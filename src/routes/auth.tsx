@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/site/Logo";
+import { GLOBAL_COUNTRIES } from "@/lib/global-markets";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -190,6 +191,7 @@ function EmailAuthFlow() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [phone, setPhone] = useState("");
+  const [countryCode, setCountryCode] = useState("IN");
   const [loading, setLoading] = useState(false);
   const [needsConfirmation, setNeedsConfirmation] = useState(false);
   const [resending, setResending] = useState(false);
@@ -258,6 +260,8 @@ function EmailAuthFlow() {
             data: {
               full_name: fullName.trim(),
               phone: phone.trim(),
+              country: countryCode,
+              country_code: countryCode,
               humanlink_referral_code: typeof window !== "undefined"
                 ? window.localStorage.getItem("humanlink_partner_referral") ?? ""
                 : "",
@@ -391,7 +395,13 @@ function EmailAuthFlow() {
         </Field>
 
         {mode === "signup" && (
-          <Field id="phone" label="Mobile number" icon={Phone}>
+          <>
+          <Field id="country" label="Country / region" icon={User}>
+            <select id="country" value={countryCode} onChange={(e) => setCountryCode(e.target.value)} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm">
+              {GLOBAL_COUNTRIES.map((country) => <option key={country.code} value={country.code}>{country.name} ({country.dialCode})</option>)}
+            </select>
+          </Field>
+          <Field id="phone" label="Mobile number (include country code)" icon={Phone}>
             <Input
               id="phone"
               type="tel"
@@ -399,10 +409,11 @@ function EmailAuthFlow() {
               required
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="+91 98765 43210"
+              placeholder={GLOBAL_COUNTRIES.find((country) => country.code === countryCode)?.dialCode + " 98765 43210"}
               className="pl-9 h-11 rounded-xl"
             />
           </Field>
+          </>
         )}
 
         <Field id="password" label="Password" icon={Lock}>
