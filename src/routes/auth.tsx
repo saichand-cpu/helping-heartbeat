@@ -35,7 +35,7 @@ function AuthPage() {
       if (data.session) {
         // Referral attribution is for new sign-ups only, never existing accounts.
         window.localStorage.removeItem("humanlink_partner_referral");
-        navigate({ to: "/dashboard" });
+        navigate({ to: getPostAuthDestination() });
       }
     });
   }, [navigate]);
@@ -126,6 +126,13 @@ const MAX_ATTEMPTS = 5;
 const COOLDOWN_MS = 60_000;
 
 const DYNAMIC_AUTH_ORIGIN = typeof window !== "undefined" ? window.location.origin : "";
+
+function getPostAuthDestination(): "/partner" | "/dashboard" {
+  if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("next") === "partner") {
+    return "/partner";
+  }
+  return "/dashboard";
+}
 
 
 /** Ensure we never render a raw object, number, or empty string to users. */
@@ -271,7 +278,7 @@ function EmailAuthFlow() {
         if (data.session) {
           clearCooldown();
           toast.success("Welcome to HumanLink");
-          navigate({ to: "/dashboard" });
+          navigate({ to: getPostAuthDestination() });
           return;
         }
 
@@ -296,7 +303,7 @@ function EmailAuthFlow() {
         window.localStorage.removeItem("humanlink_partner_referral");
         clearCooldown();
         toast.success("Welcome to HumanLink");
-        navigate({ to: "/dashboard" });
+        navigate({ to: getPostAuthDestination() });
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -316,7 +323,7 @@ function EmailAuthFlow() {
         window.localStorage.removeItem("humanlink_partner_referral");
         clearCooldown();
         toast.success("Welcome back");
-        navigate({ to: "/dashboard" });
+        navigate({ to: getPostAuthDestination() });
       }
     } catch (error) {
       console.error("Auth error details:", error);
