@@ -115,31 +115,6 @@ $$;
 revoke all on function public.register_humanlink_partner(text) from public, anon;
 grant execute on function public.register_humanlink_partner(text) to authenticated;
 
-create or replace function public.attribute_humanlink_referral(_referral_code text)
-returns boolean
-language plpgsql
-security definer
-set search_path = pg_catalog, public, private
-as $$
-declare
-  v_user uuid := auth.uid();
-  v_partner uuid;
-begin
-  if v_user is null then raise exception 'Sign in required'; end if;
-  select p.user_id into v_partner
-    from public.humanlink_partner_profiles p
-    where p.referral_code = upper(trim(_referral_code))
-      and p.status = 'active';
-  if v_partner is null or v_partner = v_user then return false; end if;
-  insert into public.humanlink_partner_referrals(partner_user_id, referred_user_id, referral_code)
-    values (v_partner, v_user, upper(trim(_referral_code)))
-    on conflict (referred_user_id) do nothing;
-  return found;
-end;
-$$;
-revoke all on function public.attribute_humanlink_referral(text) from public, anon;
-grant execute on function public.attribute_humanlink_referral(text) to authenticated;
-
 create or replace function private.capture_humanlink_referral_on_signup()
 returns trigger
 language plpgsql
