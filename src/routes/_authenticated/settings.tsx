@@ -767,6 +767,16 @@ function PreferencesSection() {
       <div className="grid md:grid-cols-2 gap-4">
         <Field label="Default location"><Input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="City, State" /></Field>
         <Field label="Search radius (km)"><Input type="number" min={1} max={500} value={form.search_radius} onChange={(e) => setForm({ ...form, search_radius: Number(e.target.value) })} /></Field>
+        <Field label="Preferred language">
+          <Select value={form.preferred_language || "en"} onValueChange={(v) => setForm({ ...form, preferred_language: v })}>
+            <SelectTrigger><SelectValue placeholder="Choose language" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="en">English</SelectItem>
+              <SelectItem value="hi">हिन्दी · Hindi</SelectItem>
+              <SelectItem value="te">తెలుగు · Telugu</SelectItem>
+            </SelectContent>
+          </Select>
+        </Field>
         <Field label="Volunteer availability">
           <Select value={form.availability || undefined} onValueChange={(v) => setForm({ ...form, availability: v })}>
             <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
