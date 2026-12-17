@@ -104,19 +104,9 @@ export const Route = createFileRoute("/api/razorpay-webhook")({
             const { error } = await supabase.from("subscriptions").update(update).eq("id", sub.id);
             if (error) throw error;
           } else if (["subscription.activated", "subscription.charged", "subscription.resumed"].includes(event)) {
-            const update: Record<string, unknown> = { status: "active", cancel_at_period_end: false };
-            if (currentStart) update.current_period_start = currentStart;
-            if (currentEnd) {
-              update.current_period_end = currentEnd;
-              update.expires_at = currentEnd;
-            }
-
-            const { error: activateError } = await supabase
-              .from("subscriptions")
-              .update(update)
-              .eq("id", sub.id);
-            if (activateError) throw activateError;
-
+            // A charged event must be fully validated and persisted before any
+            // entitlement is granted. Otherwise a malformed webhook could briefly
+            // activate premium access and only fail afterwards.
             if (event === "subscription.charged") {
               const payment = payload?.payload?.payment?.entity;
               if (
@@ -129,6 +119,20 @@ export const Route = createFileRoute("/api/razorpay-webhook")({
               ) {
                 throw new Error("Subscription charge webhook did not contain a valid captured INR payment");
               }
+
+              if (!sub.plan_id) {
+                throw new Error("Subscription charge cannot be verified without a linked plan");
+              }
+              const { data: plan, error: planError } = await supabase
+                .from("premium_plans")
+                .select("price_cents, currency")
+                .eq("id", sub.plan_id)
+                .maybeSingle();
+              if (planError) throw planError;
+              if (!plan || plan.price_cents !== payment.amount || (plan.currency ?? "INR") !== payment.currency) {
+                throw new Error("Subscription charge amount or currency does not match its HumanLink plan");
+              }
+
               const { error: paymentError } = await supabase.from("payments").upsert({
                 user_id: sub.user_id,
                 razorpay_order_id: null,
@@ -144,6 +148,19 @@ export const Route = createFileRoute("/api/razorpay-webhook")({
               }, { onConflict: "razorpay_payment_id", ignoreDuplicates: true });
               if (paymentError) throw paymentError;
             }
+
+            const update: Record<string, unknown> = { status: "active", cancel_at_period_end: false };
+            if (currentStart) update.current_period_start = currentStart;
+            if (currentEnd) {
+              update.current_period_end = currentEnd;
+              update.expires_at = currentEnd;
+            }
+
+            const { error: activateError } = await supabase
+              .from("subscriptions")
+              .update(update)
+              .eq("id", sub.id);
+            if (activateError) throw activateError;
 
             const { error: supersedeError } = await supabase
               .from("subscriptions")
