@@ -20,7 +20,7 @@ type Market = {
   phone_dial_code: string; subscriptions_enabled: boolean; partner_payouts_enabled: boolean;
   organisation_verification_enabled: boolean; legal_review_status: ReviewStatus;
   payment_provider_status: ReviewStatus; payout_provider_status: ReviewStatus;
-  privacy_review_status: ReviewStatus; payment_provider: string; supported_languages: string[];
+  privacy_review_status: ReviewStatus; payment_provider: string; payout_provider: string; supported_languages: string[];
   launch_notes: string | null;
 };
 type Revenue = { country_code: string; currency: string; paid_payments: number; gross_amount_minor: number; last_payment_at: string | null };
@@ -75,6 +75,7 @@ function GlobalOperationsPage() {
       _payout_provider_status: market.payout_provider_status,
       _privacy_review_status: market.privacy_review_status,
       _payment_provider: market.payment_provider,
+      _payout_provider: market.payout_provider,
       _supported_languages: market.supported_languages,
       _launch_notes: market.launch_notes ?? "",
     });
@@ -156,8 +157,9 @@ function GlobalOperationsPage() {
                 <StatusSelect label="Payment provider" value={m.payment_provider_status} onChange={(v) => updateMarket(m.country_code,{payment_provider_status:v})} />
                 <StatusSelect label="Payout provider" value={m.payout_provider_status} onChange={(v) => updateMarket(m.country_code,{payout_provider_status:v})} />
               </div>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
                 <label className="text-xs text-muted-foreground">Payment provider name<input className="mt-1 w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground" value={m.payment_provider ?? ""} onChange={(e) => updateMarket(m.country_code,{payment_provider:e.target.value})} placeholder="Not configured" /></label>
+                <label className="text-xs text-muted-foreground">Payout provider name<input className="mt-1 w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground" value={m.payout_provider ?? ""} onChange={(e) => updateMarket(m.country_code,{payout_provider:e.target.value})} placeholder="Not configured" /></label>
                 <label className="text-xs text-muted-foreground">Languages (comma-separated)<input className="mt-1 w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground" value={(m.supported_languages ?? ["en"]).join(", ")} onChange={(e) => updateMarket(m.country_code,{supported_languages:e.target.value.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean)})} placeholder="en, hi, te" /></label>
               </div>
               <label className="mt-3 block text-xs text-muted-foreground">Review notes and evidence URL<textarea className="mt-1 min-h-20 w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground" value={m.launch_notes ?? ""} onChange={(e) => updateMarket(m.country_code,{launch_notes:e.target.value})} placeholder="Record the reviewer, date, decision and official HTTPS evidence link." /></label>
