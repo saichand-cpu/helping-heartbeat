@@ -4,7 +4,7 @@ import { humanLinkLabel, normalizeHumanLinkLanguage, type HumanLinkLanguage } fr
 import { Logo } from "@/components/site/Logo";
 import { Button } from "@/components/ui/button";
 import {
-  LayoutDashboard, HeartHandshake, MessageCircle, User as UserIcon, LogOut, Moon, Sun, Plus, Shield, Newspaper, Trophy, Sparkles, BarChart3, Crown, Search, MoreHorizontal, Users, Compass, Handshake,
+  LayoutDashboard, HeartHandshake, MessageCircle, User as UserIcon, LogOut, Moon, Sun, Plus, Shield, Newspaper, Trophy, Sparkles, BarChart3, Crown, Search, MoreHorizontal, Users, Compass, Handshake, Globe2,
 } from "lucide-react";
 import { useTheme } from "@/hooks/use-theme";
 import { useEffect, useState } from "react";
@@ -136,6 +136,7 @@ function AuthedLayout() {
                 <div className="mt-6 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{humanLinkLabel("Administration", language)}</div>
                 <nav className="mt-2 space-y-1">
                   <Link to="/admin-metrics" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted"><BarChart3 className="h-[18px] w-[18px]" /> {humanLinkLabel("Platform metrics", language)}</Link>
+                  <Link to="/admin-global" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted"><Globe2 className="h-[18px] w-[18px]" /> {humanLinkLabel("Global operations", language)}</Link>
                   <Link to="/admin" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted"><Shield className="h-[18px] w-[18px]" /> {humanLinkLabel("Admin console", language)}</Link>
                   <Link to="/admin-partners" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted"><Handshake className="h-[18px] w-[18px]" /> {humanLinkLabel("Partner operations", language)}</Link>
                 </nav>
@@ -187,7 +188,7 @@ function AuthedLayout() {
                 <DropdownMenuLabel className="text-xs">{humanLinkLabel("More from HumanLink", language)}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {communityNav.map((n) => <DropdownMenuItem key={n.to} asChild><Link to={n.to} className="cursor-pointer"><n.icon className="h-4 w-4 mr-2" />{humanLinkLabel(n.label, language)}</Link></DropdownMenuItem>)}
-                {isAdmin && <><DropdownMenuSeparator /><DropdownMenuItem asChild><Link to="/admin-metrics"><BarChart3 className="h-4 w-4 mr-2" /> {humanLinkLabel("Platform metrics", language)}</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/admin"><Shield className="h-4 w-4 mr-2" /> {humanLinkLabel("Admin console", language)}</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/admin-partners"><Handshake className="h-4 w-4 mr-2" /> {humanLinkLabel("Partner operations", language)}</Link></DropdownMenuItem></>}
+                {isAdmin && <><DropdownMenuSeparator /><DropdownMenuItem asChild><Link to="/admin-metrics"><BarChart3 className="h-4 w-4 mr-2" /> {humanLinkLabel("Platform metrics", language)}</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/admin-global"><Globe2 className="h-4 w-4 mr-2" /> {humanLinkLabel("Global operations", language)}</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/admin"><Shield className="h-4 w-4 mr-2" /> {humanLinkLabel("Admin console", language)}</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/admin-partners"><Handshake className="h-4 w-4 mr-2" /> {humanLinkLabel("Partner operations", language)}</Link></DropdownMenuItem></>}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={toggle}>{theme === "dark" ? <Sun className="h-4 w-4 mr-2" /> : <Moon className="h-4 w-4 mr-2" />}{humanLinkLabel("Appearance", language)}</DropdownMenuItem>
                 <DropdownMenuItem onClick={signOut} className="text-destructive focus:text-destructive"><LogOut className="h-4 w-4 mr-2" />{humanLinkLabel("Sign out", language)}</DropdownMenuItem>
