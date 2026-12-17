@@ -162,8 +162,13 @@ export function HumiWorkspace({ threadId }: { threadId?: string }) {
     };
   }, [threadId]);
 
+  // Keep the newest content visible without starting a smooth-scroll animation
+  // for every streamed token. Repeated smooth animations caused visible jank on
+  // lower-powered phones and while the assistant was streaming.
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+    const container = scrollRef.current;
+    if (!container) return;
+    container.scrollTop = container.scrollHeight;
   }, [messages, streaming]);
 
   useEffect(() => {
