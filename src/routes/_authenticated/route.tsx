@@ -4,7 +4,7 @@ import { humanLinkLabel, normalizeHumanLinkLanguage, type HumanLinkLanguage } fr
 import { Logo } from "@/components/site/Logo";
 import { Button } from "@/components/ui/button";
 import {
-  LayoutDashboard, HeartHandshake, MessageCircle, User as UserIcon, LogOut, Moon, Sun, Plus, Shield, Newspaper, Trophy, Sparkles, BarChart3, Crown, Search, MoreHorizontal, Users, Compass,
+  LayoutDashboard, HeartHandshake, MessageCircle, User as UserIcon, LogOut, Moon, Sun, Plus, Shield, Newspaper, Trophy, Sparkles, BarChart3, Crown, Search, MoreHorizontal, Users, Compass, Handshake,
 } from "lucide-react";
 import { useTheme } from "@/hooks/use-theme";
 import { useEffect, useState } from "react";
@@ -54,6 +54,7 @@ const communityNav = [
   { to: "/humi" as const, label: "HUMI AI", icon: Sparkles },
   { to: "/leaderboard" as const, label: "Impact", icon: Trophy },
   { to: "/profile" as const, label: "My profile", icon: UserIcon },
+  { to: "/partner" as const, label: "Earn with HumanLink", icon: Handshake },
 ];
 
 function AuthedLayout() {
@@ -136,6 +137,7 @@ function AuthedLayout() {
                 <nav className="mt-2 space-y-1">
                   <Link to="/admin-metrics" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted"><BarChart3 className="h-[18px] w-[18px]" /> {humanLinkLabel("Platform metrics", language)}</Link>
                   <Link to="/admin" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted"><Shield className="h-[18px] w-[18px]" /> {humanLinkLabel("Admin console", language)}</Link>
+                  <Link to="/admin-partners" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted"><Handshake className="h-[18px] w-[18px]" /> {humanLinkLabel("Partner operations", language)}</Link>
                 </nav>
               </>
             )}
@@ -185,7 +187,7 @@ function AuthedLayout() {
                 <DropdownMenuLabel className="text-xs">{humanLinkLabel("More from HumanLink", language)}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {communityNav.map((n) => <DropdownMenuItem key={n.to} asChild><Link to={n.to} className="cursor-pointer"><n.icon className="h-4 w-4 mr-2" />{humanLinkLabel(n.label, language)}</Link></DropdownMenuItem>)}
-                {isAdmin && <><DropdownMenuSeparator /><DropdownMenuItem asChild><Link to="/admin-metrics"><BarChart3 className="h-4 w-4 mr-2" /> {humanLinkLabel("Platform metrics", language)}</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/admin"><Shield className="h-4 w-4 mr-2" /> {humanLinkLabel("Admin console", language)}</Link></DropdownMenuItem></>}
+                {isAdmin && <><DropdownMenuSeparator /><DropdownMenuItem asChild><Link to="/admin-metrics"><BarChart3 className="h-4 w-4 mr-2" /> {humanLinkLabel("Platform metrics", language)}</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/admin"><Shield className="h-4 w-4 mr-2" /> {humanLinkLabel("Admin console", language)}</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/admin-partners"><Handshake className="h-4 w-4 mr-2" /> {humanLinkLabel("Partner operations", language)}</Link></DropdownMenuItem></>}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={toggle}>{theme === "dark" ? <Sun className="h-4 w-4 mr-2" /> : <Moon className="h-4 w-4 mr-2" />}{humanLinkLabel("Appearance", language)}</DropdownMenuItem>
                 <DropdownMenuItem onClick={signOut} className="text-destructive focus:text-destructive"><LogOut className="h-4 w-4 mr-2" />{humanLinkLabel("Sign out", language)}</DropdownMenuItem>
