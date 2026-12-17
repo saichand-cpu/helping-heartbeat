@@ -121,13 +121,13 @@ function PartnerPage() {
               <p className="mt-3 text-xs text-muted-foreground">Referral code: <strong>{dashboard.profile?.referral_code}</strong> · Commission: 20% of the first eligible verified subscription payment.</p>
             </section>
             <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-              {[
-                ["Referrals", String(dashboard.referral_count ?? 0), Users, "text-sky-600"],
-                ["Pending", money(totals?.pending_paise ?? 0), Gift, "text-amber-600"],
-                ["Available", money(available), Wallet, "text-emerald-600"],
-                ["In payout", money(totals?.requested_paise ?? 0), Banknote, "text-violet-600"],
-                ["Paid", money(totals?.paid_paise ?? 0), BadgeCheck, "text-primary"],
-              ].map(([label, value, Icon, color]) => <div key={label as string} className="rounded-2xl border bg-card p-4 shadow-soft"><Icon className={`h-5 w-5 ${color}`} /><p className="mt-3 text-xs text-muted-foreground">{label as string}</p><p className="mt-1 text-xl font-bold tabular-nums">{value as string}</p></div>)}
+              {([
+                { label: "Referrals", value: String(dashboard.referral_count ?? 0), icon: Users, color: "text-sky-600" },
+                { label: "Pending", value: money(totals?.pending_paise ?? 0), icon: Gift, color: "text-amber-600" },
+                { label: "Available", value: money(available), icon: Wallet, color: "text-emerald-600" },
+                { label: "In payout", value: money(totals?.requested_paise ?? 0), icon: Banknote, color: "text-violet-600" },
+                { label: "Paid", value: money(totals?.paid_paise ?? 0), icon: BadgeCheck, color: "text-primary" },
+              ] as const).map((item) => <div key={item.label} className="rounded-2xl border bg-card p-4 shadow-soft"><item.icon className={`h-5 w-5 ${item.color}`} /><p className="mt-3 text-xs text-muted-foreground">{item.label}</p><p className="mt-1 text-xl font-bold tabular-nums">{item.value}</p></div>)}
             </section>
             <section className="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
               <div className="rounded-3xl border bg-card p-5 shadow-soft">
