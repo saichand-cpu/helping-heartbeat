@@ -76,7 +76,7 @@ function Pricing() {
           </div>
           <h1 className="mt-4 text-4xl font-bold md:text-6xl">Grow with HumanLink. Keep helping free.</h1>
           <p className="mx-auto mt-4 max-w-3xl text-muted-foreground">
-            Affordable monthly subscriptions for individuals, creators, professionals, businesses and organisations. Core help requests, volunteering, donations and community participation are always free.
+            Affordable monthly subscriptions for individuals, creators, professionals, businesses and organisations. Core help requests, offers, volunteering and community participation are always free.
           </p>
         </div>
 
