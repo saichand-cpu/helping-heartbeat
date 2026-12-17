@@ -8,8 +8,16 @@ alter table public.humanlink_global_markets
   add column if not exists privacy_review_status text not null default 'pending'
     check (privacy_review_status in ('pending','in_review','approved','blocked')),
   add column if not exists payment_provider text not null default 'not_configured',
-  add column if not exists supported_languages text[] not null default array['en']::text[],
-  add column if not exists launch_notes text;
+  add column if not exists supported_languages text[] not null default array['en']::text[];
+
+-- Keep review evidence private; the market registry is publicly readable for signup metadata.
+create table if not exists private.humanlink_global_market_review_notes (
+  country_code text primary key references public.humanlink_global_markets(country_code) on delete cascade,
+  notes text not null default '',
+  updated_by uuid references auth.users(id),
+  updated_at timestamptz not null default now()
+);
+revoke all on private.humanlink_global_market_review_notes from public, anon, authenticated;
 
 update public.humanlink_global_markets
 set payment_provider = case when country_code = 'IN' then 'razorpay' else 'not_configured' end
@@ -87,7 +95,7 @@ begin
   end if;
 
   select jsonb_build_object(
-    'markets', coalesce((select jsonb_agg(to_jsonb(m) order by m.country_code) from public.humanlink_global_markets m), '[]'::jsonb),
+    'markets', coalesce((select jsonb_agg(to_jsonb(m) || jsonb_build_object('launch_notes',n.notes) order by m.country_code) from public.humanlink_global_markets m left join private.humanlink_global_market_review_notes n using (country_code)), '[]'::jsonb),
     'revenue', coalesce((
       select jsonb_agg(to_jsonb(x) order by x.country_code,x.currency)
       from (
@@ -169,7 +177,7 @@ language plpgsql
 security definer
 set search_path = pg_catalog, public, private
 as $$
-declare v_country text := upper(trim(_country_code));
+declare v_country text := upper(trim(_country_code)); v_updated boolean;
 begin
   if auth.uid() is null or not private.has_role(auth.uid(), 'admin'::public.app_role) then
     raise exception 'Admin access required';
@@ -202,10 +210,14 @@ begin
       privacy_review_status = _privacy_review_status,
       payment_provider = left(coalesce(nullif(trim(_payment_provider),''),'not_configured'),80),
       supported_languages = coalesce(_supported_languages,array['en']::text[]),
-      launch_notes = left(_launch_notes,2000),
       updated_at = now()
   where country_code = v_country;
-  return found;
+  v_updated := found;
+  if not v_updated then return false; end if;
+  insert into private.humanlink_global_market_review_notes(country_code,notes,updated_by,updated_at)
+  values (v_country,left(coalesce(_launch_notes,''),2000),auth.uid(),now())
+  on conflict(country_code) do update set notes=excluded.notes,updated_by=auth.uid(),updated_at=now();
+  return true;
 end;
 $$;
 revoke all on function public.admin_update_humanlink_global_market(text,boolean,boolean,boolean,text,text,text,text,text,text[],text) from public, anon;
