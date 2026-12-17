@@ -1,7 +1,10 @@
 const CACHE_NAME = "humanlink-static-v1";
 const STATIC_ASSET = /\.(?:js|css|woff2?|png|jpe?g|svg|webp|ico)$/i;
 
-self.addEventListener("install", () => {
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.add("/offline.html")),
+  );
   self.skipWaiting();
 });
 
