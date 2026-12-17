@@ -114,6 +114,78 @@ create policy "Partners read own global commissions" on public.humanlink_partner
   for select to authenticated
   using (partner_user_id = (select auth.uid()) or private.has_role((select auth.uid()), 'admin'::public.app_role));
 
+
+-- Extend the partner dashboard without exposing another partner's records.
+create or replace function public.get_humanlink_partner_dashboard()
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public, private
+as $function$
+declare
+  v_user uuid := auth.uid();
+  v_profile public.humanlink_partner_profiles;
+  v_result jsonb;
+begin
+  if v_user is null then raise exception 'Sign in required'; end if;
+  select * into v_profile from public.humanlink_partner_profiles where user_id = v_user;
+  if not found then return jsonb_build_object('has_application', false); end if;
+
+  select jsonb_build_object(
+    'has_application', true,
+    'profile', jsonb_build_object(
+      'status', v_profile.status,
+      'referral_code', case when v_profile.status = 'active' then v_profile.referral_code else null end,
+      'application_note', v_profile.application_note,
+      'created_at', v_profile.created_at,
+      'reviewed_at', v_profile.reviewed_at,
+      'payout_upi_id', v_profile.payout_upi_id
+    ),
+    'referral_count', (select count(*) from public.humanlink_partner_referrals r where r.partner_user_id = v_user),
+    'commission_totals', jsonb_build_object(
+      'pending_paise', coalesce((select sum(c.commission_amount_paise) from public.humanlink_partner_commissions c where c.partner_user_id=v_user and c.status='pending'),0),
+      'approved_paise', coalesce((select sum(c.commission_amount_paise) from public.humanlink_partner_commissions c where c.partner_user_id=v_user and c.status='approved' and c.available_at <= now()),0),
+      'requested_paise', coalesce((select sum(c.commission_amount_paise) from public.humanlink_partner_commissions c where c.partner_user_id=v_user and c.status='requested'),0),
+      'paid_paise', coalesce((select sum(c.commission_amount_paise) from public.humanlink_partner_commissions c where c.partner_user_id=v_user and c.status='paid'),0)
+    ),
+    'commissions', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', c.id, 'plan_name', c.plan_name, 'gross_amount_paise', c.gross_amount_paise,
+        'commission_amount_paise', c.commission_amount_paise, 'status', c.status,
+        'available_at', c.available_at, 'created_at', c.created_at, 'paid_at', c.paid_at
+      ) order by c.created_at desc)
+      from (select * from public.humanlink_partner_commissions where partner_user_id=v_user order by created_at desc limit 50) c
+    ), '[]'::jsonb),
+    'global_commission_totals', coalesce((
+      select jsonb_agg(jsonb_build_object('currency',g.currency,'status',g.status,'commission_count',g.commission_count,'amount_minor',g.amount_minor) order by g.currency,g.status)
+      from (
+        select currency,status,count(*)::bigint as commission_count,coalesce(sum(commission_amount_minor),0)::bigint as amount_minor
+        from public.humanlink_partner_global_commissions
+        where partner_user_id=v_user
+        group by currency,status
+      ) g
+    ), '[]'::jsonb),
+    'global_commissions', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id',c.id,'plan_name',c.plan_name,'gross_amount_minor',c.gross_amount_minor,
+        'commission_amount_minor',c.commission_amount_minor,'currency',c.currency,
+        'status',c.status,'available_at',c.available_at,'created_at',c.created_at,'paid_at',c.paid_at
+      ) order by c.created_at desc)
+      from (select * from public.humanlink_partner_global_commissions where partner_user_id=v_user order by created_at desc limit 50) c
+    ), '[]'::jsonb),
+    'payout_requests', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', p.id, 'amount_paise', p.amount_paise, 'status', p.status,
+        'partner_note', p.partner_note, 'admin_note', p.admin_note,
+        'payout_reference', p.payout_reference, 'requested_at', p.requested_at, 'paid_at', p.paid_at
+      ) order by p.requested_at desc)
+      from (select * from public.humanlink_partner_payout_requests where partner_user_id=v_user order by requested_at desc limit 20) p
+    ), '[]'::jsonb)
+  ) into v_result;
+  return v_result;
+end;
+$function$;
+
 -- Keep the existing INR ledger from accidentally treating a foreign-currency amount as paise.
 create or replace function private.create_humanlink_partner_commission()
 returns trigger
