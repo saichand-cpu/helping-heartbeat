@@ -8,6 +8,7 @@ alter table public.humanlink_global_markets
   add column if not exists privacy_review_status text not null default 'pending'
     check (privacy_review_status in ('pending','in_review','approved','blocked')),
   add column if not exists payment_provider text not null default 'not_configured',
+  add column if not exists payout_provider text not null default 'not_configured',
   add column if not exists supported_languages text[] not null default array['en']::text[];
 
 -- Keep review evidence private; the market registry is publicly readable for signup metadata.
@@ -20,7 +21,8 @@ create table if not exists private.humanlink_global_market_review_notes (
 revoke all on private.humanlink_global_market_review_notes from public, anon, authenticated;
 
 update public.humanlink_global_markets
-set payment_provider = case when country_code = 'IN' then 'razorpay' else 'not_configured' end
+set payment_provider = case when country_code = 'IN' then 'razorpay' else 'not_configured' end,
+    payout_provider = case when country_code = 'IN' then 'manual_upi_bank' else 'not_configured' end
 where payment_provider = 'not_configured';
 
 create table if not exists public.humanlink_market_plan_prices (
@@ -82,6 +84,109 @@ on conflict (country_code,plan_key) do update set
   plan_name=excluded.plan_name,currency=excluded.currency,amount_minor=excluded.amount_minor,
   billing_interval=excluded.billing_interval,updated_at=now();
 
+
+-- Separate multi-currency commission ledger. Existing India commissions remain in the INR/paise ledger.
+create table if not exists public.humanlink_partner_global_commissions (
+  id uuid primary key default gen_random_uuid(),
+  partner_user_id uuid not null references public.humanlink_partner_profiles(user_id) on delete restrict,
+  referred_user_id uuid not null references auth.users(id) on delete cascade,
+  payment_id uuid not null unique references public.payments(id) on delete restrict,
+  plan_name text not null,
+  gross_amount_minor bigint not null check (gross_amount_minor > 0),
+  commission_rate numeric(5,4) not null default 0.2000 check (commission_rate > 0 and commission_rate <= 0.5),
+  commission_amount_minor bigint not null check (commission_amount_minor > 0),
+  currency text not null check (currency in ('AED','GBP','USD','CAD','AUD')),
+  status text not null default 'pending' check (status in ('pending','approved','requested','paid','reversed')),
+  available_at timestamptz not null default (now() + interval '7 days'),
+  created_at timestamptz not null default now(),
+  paid_at timestamptz,
+  unique(referred_user_id)
+);
+alter table public.humanlink_partner_global_commissions enable row level security;
+revoke all on public.humanlink_partner_global_commissions from public, anon, authenticated;
+grant select on public.humanlink_partner_global_commissions to authenticated;
+drop policy if exists "Partners read own global commissions" on public.humanlink_partner_global_commissions;
+create policy "Partners read own global commissions" on public.humanlink_partner_global_commissions
+  for select to authenticated
+  using (partner_user_id = (select auth.uid()) or private.has_role((select auth.uid()), 'admin'::public.app_role));
+
+-- Keep the existing INR ledger from accidentally treating a foreign-currency amount as paise.
+create or replace function private.create_humanlink_partner_commission()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, private
+as $function$
+declare
+  v_partner uuid;
+  v_commission bigint;
+begin
+  if new.status is distinct from 'paid' or old.status = 'paid'
+     or new.user_id is null or new.plan_id is null
+     or new.amount is null or new.amount <= 0
+     or new.plan_name not like 'HumanLink %'
+     or new.currency <> 'INR' then
+    return new;
+  end if;
+  select r.partner_user_id into v_partner
+    from public.humanlink_partner_referrals r
+    join public.humanlink_partner_profiles p on p.user_id = r.partner_user_id
+    where r.referred_user_id = new.user_id and p.status = 'active';
+  if v_partner is null then return new; end if;
+  v_commission := floor(new.amount::numeric * 0.20)::bigint;
+  if v_commission <= 0 then return new; end if;
+  insert into public.humanlink_partner_commissions (
+    partner_user_id, referred_user_id, payment_id, plan_name,
+    gross_amount_paise, commission_rate, commission_amount_paise, available_at
+  ) values (
+    v_partner, new.user_id, new.id, new.plan_name,
+    new.amount, 0.2000, v_commission, now() + interval '7 days'
+  ) on conflict (referred_user_id) do nothing;
+  return new;
+end;
+$function$;
+revoke all on function private.create_humanlink_partner_commission() from public, anon, authenticated;
+
+create or replace function private.create_humanlink_global_partner_commission()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, private
+as $function$
+declare
+  v_partner uuid;
+  v_commission bigint;
+begin
+  if new.status is distinct from 'paid' or old.status = 'paid'
+     or new.user_id is null or new.plan_id is null
+     or new.amount is null or new.amount <= 0
+     or new.plan_name not like 'HumanLink %'
+     or new.currency not in ('AED','GBP','USD','CAD','AUD') then
+    return new;
+  end if;
+  select r.partner_user_id into v_partner
+    from public.humanlink_partner_referrals r
+    join public.humanlink_partner_profiles p on p.user_id = r.partner_user_id
+    where r.referred_user_id = new.user_id and p.status = 'active';
+  if v_partner is null then return new; end if;
+  v_commission := floor(new.amount::numeric * 0.20)::bigint;
+  if v_commission <= 0 then return new; end if;
+  insert into public.humanlink_partner_global_commissions (
+    partner_user_id,referred_user_id,payment_id,plan_name,
+    gross_amount_minor,commission_rate,commission_amount_minor,currency,available_at
+  ) values (
+    v_partner,new.user_id,new.id,new.plan_name,
+    new.amount,0.2000,v_commission,new.currency,now() + interval '7 days'
+  ) on conflict (referred_user_id) do nothing;
+  return new;
+end;
+$function$;
+revoke all on function private.create_humanlink_global_partner_commission() from public, anon, authenticated;
+drop trigger if exists humanlink_create_global_partner_commission_after_payment on public.payments;
+create trigger humanlink_create_global_partner_commission_after_payment
+  after update of status on public.payments
+  for each row execute function private.create_humanlink_global_partner_commission();
+
 create or replace function public.admin_humanlink_global_overview()
 returns jsonb
 language plpgsql
@@ -138,8 +243,12 @@ begin
       select jsonb_agg(to_jsonb(x) order by x.currency,x.status)
       from (
         select currency,status,count(*)::bigint as commission_count,
-          coalesce(sum(commission_amount_paise),0)::bigint as amount_minor
-        from public.humanlink_partner_commissions
+          coalesce(sum(amount_minor),0)::bigint as amount_minor
+        from (
+          select currency,status,commission_amount_paise as amount_minor from public.humanlink_partner_commissions
+          union all
+          select currency,status,commission_amount_minor as amount_minor from public.humanlink_partner_global_commissions
+        ) c
         where status in ('pending','approved','requested')
         group by currency,status
       ) x
@@ -169,6 +278,7 @@ create or replace function public.admin_update_humanlink_global_market(
   _payout_provider_status text,
   _privacy_review_status text,
   _payment_provider text,
+  _payout_provider text,
   _supported_languages text[],
   _launch_notes text
 )
@@ -189,8 +299,8 @@ begin
     raise exception 'Invalid review status';
   end if;
   if v_country <> 'IN' and (
-    (_subscriptions_enabled and (_legal_review_status <> 'approved' or _payment_provider_status <> 'approved' or _privacy_review_status <> 'approved'))
-    or (_partner_payouts_enabled and (_legal_review_status <> 'approved' or _payout_provider_status <> 'approved' or _privacy_review_status <> 'approved'))
+    (_subscriptions_enabled and (_legal_review_status <> 'approved' or _payment_provider_status <> 'approved' or _privacy_review_status <> 'approved' or lower(trim(coalesce(_payment_provider,''))) in ('','not_configured')))
+    or (_partner_payouts_enabled and (_legal_review_status <> 'approved' or _payout_provider_status <> 'approved' or _privacy_review_status <> 'approved' or lower(trim(coalesce(_payout_provider,''))) in ('','not_configured')))
     or (_organisation_verification_enabled and (_legal_review_status <> 'approved' or _privacy_review_status <> 'approved'))
   ) then
     raise exception 'Market cannot be activated until its legal, privacy and provider reviews are approved';
@@ -209,6 +319,7 @@ begin
       payout_provider_status = _payout_provider_status,
       privacy_review_status = _privacy_review_status,
       payment_provider = left(coalesce(nullif(trim(_payment_provider),''),'not_configured'),80),
+      payout_provider = left(coalesce(nullif(trim(_payout_provider),''),'not_configured'),80),
       supported_languages = coalesce(_supported_languages,array['en']::text[]),
       updated_at = now()
   where country_code = v_country;
@@ -220,7 +331,7 @@ begin
   return true;
 end;
 $$;
-revoke all on function public.admin_update_humanlink_global_market(text,boolean,boolean,boolean,text,text,text,text,text,text[],text) from public, anon;
+revoke all on function public.admin_update_humanlink_global_market(text,boolean,boolean,boolean,text,text,text,text,text,text,text[],text) from public, anon;
 grant execute on function public.admin_update_humanlink_global_market(text,boolean,boolean,boolean,text,text,text,text,text,text[],text) to authenticated;
 
 create or replace function public.admin_upsert_humanlink_market_plan_price(
@@ -256,6 +367,7 @@ begin
   if _status = 'live' and (
     not v_market.subscriptions_enabled or v_market.legal_review_status <> 'approved'
     or v_market.payment_provider_status <> 'approved' or v_market.privacy_review_status <> 'approved'
+    or lower(trim(v_market.payment_provider)) in ('','not_configured')
     or nullif(trim(_provider_plan_reference),'') is null
   ) then raise exception 'Live pricing requires an activated market, approved reviews and a provider plan reference';
   end if;
