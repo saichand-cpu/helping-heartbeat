@@ -111,7 +111,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:image:alt", content: "HumanLink — Helping Humanity, One Connection at a Time" },
     ],
     links: [
-      { rel: "canonical", href: SITE_URL },
       { rel: "icon", type: "image/jpeg", href: logoAsset.url },
       { rel: "apple-touch-icon", href: logoAsset.url },
       { rel: "manifest", href: "/manifest.webmanifest" },
