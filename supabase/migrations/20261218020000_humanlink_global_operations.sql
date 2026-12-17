@@ -9,6 +9,8 @@ alter table public.humanlink_global_markets
     check (privacy_review_status in ('pending','in_review','approved','blocked')),
   add column if not exists payment_provider text not null default 'not_configured',
   add column if not exists payout_provider text not null default 'not_configured',
+  add column if not exists checkout_integration_ready boolean not null default false,
+  add column if not exists payout_integration_ready boolean not null default false,
   add column if not exists supported_languages text[] not null default array['en']::text[];
 
 -- Keep review evidence private; the market registry is publicly readable for signup metadata.
@@ -22,7 +24,9 @@ revoke all on private.humanlink_global_market_review_notes from public, anon, au
 
 update public.humanlink_global_markets
 set payment_provider = case when country_code = 'IN' then 'razorpay' else 'not_configured' end,
-    payout_provider = case when country_code = 'IN' then 'manual_upi_bank' else 'not_configured' end
+    payout_provider = case when country_code = 'IN' then 'manual_upi_bank' else 'not_configured' end,
+    checkout_integration_ready = (country_code = 'IN'),
+    payout_integration_ready = (country_code = 'IN')
 where payment_provider = 'not_configured';
 
 create table if not exists public.humanlink_market_plan_prices (
@@ -299,8 +303,8 @@ begin
     raise exception 'Invalid review status';
   end if;
   if v_country <> 'IN' and (
-    (_subscriptions_enabled and (_legal_review_status <> 'approved' or _payment_provider_status <> 'approved' or _privacy_review_status <> 'approved' or lower(trim(coalesce(_payment_provider,''))) in ('','not_configured')))
-    or (_partner_payouts_enabled and (_legal_review_status <> 'approved' or _payout_provider_status <> 'approved' or _privacy_review_status <> 'approved' or lower(trim(coalesce(_payout_provider,''))) in ('','not_configured')))
+    (_subscriptions_enabled and (not (select checkout_integration_ready from public.humanlink_global_markets where country_code = v_country) or _legal_review_status <> 'approved' or _payment_provider_status <> 'approved' or _privacy_review_status <> 'approved' or lower(trim(coalesce(_payment_provider,''))) in ('','not_configured')))
+    or (_partner_payouts_enabled and (not (select payout_integration_ready from public.humanlink_global_markets where country_code = v_country) or _legal_review_status <> 'approved' or _payout_provider_status <> 'approved' or _privacy_review_status <> 'approved' or lower(trim(coalesce(_payout_provider,''))) in ('','not_configured')))
     or (_organisation_verification_enabled and (_legal_review_status <> 'approved' or _privacy_review_status <> 'approved'))
   ) then
     raise exception 'Market cannot be activated until its legal, privacy and provider reviews are approved';
@@ -367,6 +371,7 @@ begin
   if _status = 'live' and (
     not v_market.subscriptions_enabled or v_market.legal_review_status <> 'approved'
     or v_market.payment_provider_status <> 'approved' or v_market.privacy_review_status <> 'approved'
+    or not v_market.checkout_integration_ready
     or lower(trim(v_market.payment_provider)) in ('','not_configured')
     or nullif(trim(_provider_plan_reference),'') is null
   ) then raise exception 'Live pricing requires an activated market, approved reviews and a provider plan reference';
