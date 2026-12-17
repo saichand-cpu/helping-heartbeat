@@ -14,7 +14,7 @@ type Commission = { id: string; plan_name: string; gross_amount_paise: number; c
 type Payout = { id: string; amount_paise: number; status: string; partner_note: string | null; admin_note: string | null; payout_reference: string | null; requested_at: string; paid_at: string | null };
 type Dashboard = {
   has_application: boolean;
-  profile?: { status: string; referral_code: string | null; application_note: string | null; created_at: string; reviewed_at: string | null };
+  profile?: { status: string; referral_code: string | null; application_note: string | null; created_at: string; reviewed_at: string | null; payout_upi_id?: string | null };
   referral_count?: number;
   commission_totals?: { pending_paise: number; approved_paise: number; requested_paise: number; paid_paise: number };
   commissions?: Commission[];
