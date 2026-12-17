@@ -412,7 +412,7 @@ begin
 end;
 $$;
 revoke all on function public.admin_update_humanlink_global_market(text,boolean,boolean,boolean,text,text,text,text,text,text,text[],text) from public, anon;
-grant execute on function public.admin_update_humanlink_global_market(text,boolean,boolean,boolean,text,text,text,text,text,text[],text) to authenticated;
+grant execute on function public.admin_update_humanlink_global_market(text,boolean,boolean,boolean,text,text,text,text,text,text,text[],text) to authenticated;
 
 create or replace function public.admin_upsert_humanlink_market_plan_price(
   _country_code text,
