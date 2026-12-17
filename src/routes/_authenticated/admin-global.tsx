@@ -20,7 +20,7 @@ type Market = {
   phone_dial_code: string; subscriptions_enabled: boolean; partner_payouts_enabled: boolean;
   organisation_verification_enabled: boolean; legal_review_status: ReviewStatus;
   payment_provider_status: ReviewStatus; payout_provider_status: ReviewStatus;
-  privacy_review_status: ReviewStatus; payment_provider: string; payout_provider: string; supported_languages: string[];
+  privacy_review_status: ReviewStatus; payment_provider: string; payout_provider: string; checkout_integration_ready: boolean; payout_integration_ready: boolean; supported_languages: string[];
   launch_notes: string | null;
 };
 type Revenue = { country_code: string; currency: string; paid_payments: number; gross_amount_minor: number; last_payment_at: string | null };
@@ -147,10 +147,11 @@ function GlobalOperationsPage() {
                 <Badge variant={m.country_code === "IN" ? "default" : "secondary"}>{m.country_code === "IN" ? "Existing market" : "International market"}</Badge>
               </div>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <Toggle label="Subscriptions" checked={m.subscriptions_enabled} onChange={(v) => updateMarket(m.country_code,{subscriptions_enabled:v})} />
-                <Toggle label="Partner payouts" checked={m.partner_payouts_enabled} onChange={(v) => updateMarket(m.country_code,{partner_payouts_enabled:v})} />
+                <Toggle label="Subscriptions" checked={m.subscriptions_enabled} disabled={m.country_code !== "IN" && !m.checkout_integration_ready} onChange={(v) => updateMarket(m.country_code,{subscriptions_enabled:v})} />
+                <Toggle label="Partner payouts" checked={m.partner_payouts_enabled} disabled={m.country_code !== "IN" && !m.payout_integration_ready} onChange={(v) => updateMarket(m.country_code,{partner_payouts_enabled:v})} />
                 <Toggle label="Organisation verification" checked={m.organisation_verification_enabled} onChange={(v) => updateMarket(m.country_code,{organisation_verification_enabled:v})} />
               </div>
+              <div className="mt-3 flex flex-wrap gap-2 text-xs"><Badge variant="outline">Checkout integration: {m.checkout_integration_ready ? "ready" : "not connected"}</Badge><Badge variant="outline">Payout workflow: {m.payout_integration_ready ? "ready" : "not connected"}</Badge></div>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <StatusSelect label="Legal review" value={m.legal_review_status} onChange={(v) => updateMarket(m.country_code,{legal_review_status:v})} />
                 <StatusSelect label="Privacy review" value={m.privacy_review_status} onChange={(v) => updateMarket(m.country_code,{privacy_review_status:v})} />
@@ -208,8 +209,8 @@ function GlobalOperationsPage() {
 function Metric({ icon: Icon, label, value }: { icon: typeof Globe2; label: string; value: number }) {
   return <div className="rounded-2xl border bg-card p-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Icon className="h-4 w-4" />{label}</div><div className="mt-2 text-3xl font-bold tabular-nums">{value.toLocaleString()}</div></div>;
 }
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
-  return <label className="flex items-center gap-2 rounded-xl border p-3 text-sm"><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 accent-primary" />{label}</label>;
+function Toggle({ label, checked, disabled = false, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (value: boolean) => void }) {
+  return <label className={`flex items-center gap-2 rounded-xl border p-3 text-sm ${disabled ? "opacity-50" : ""}`}><input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 accent-primary" />{label}</label>;
 }
 function StatusSelect({ label, value, onChange }: { label: string; value: ReviewStatus; onChange: (value: ReviewStatus) => void }) {
   return <label className="text-xs text-muted-foreground">{label}<select className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground" value={value} onChange={(e) => onChange(e.target.value as ReviewStatus)}>{REVIEW_OPTIONS.map((s) => <option key={s} value={s}>{s.replace("_"," ")}</option>)}</select></label>;
