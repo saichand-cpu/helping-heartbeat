@@ -17,6 +17,7 @@ import { AdminNotificationCenter } from "../components/admin/AdminNotificationCe
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { GlobalErrorBoundary } from "@/components/site/GlobalErrorBoundary";
+import { PWAInstallPrompt } from "@/components/site/PWAInstallPrompt";
 
 const SITE_URL = "https://www.humanlink.in";
 const SITE_NAME = "HumanLink";
@@ -194,6 +195,13 @@ function RootComponent() {
   }, []);
 
   useEffect(() => {
+    if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
+    void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch((error) => {
+      console.warn("HumanLink offline support could not be enabled:", error);
+    });
+  }, []);
+
+  useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       router.invalidate();
@@ -215,6 +223,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <GlobalErrorBoundary>
         <Outlet />
+        <PWAInstallPrompt />
         {isAdminRoute && (
           <div className="mx-auto w-full max-w-7xl px-4 pb-8 md:px-6">
             <AdminNotificationCenter />
