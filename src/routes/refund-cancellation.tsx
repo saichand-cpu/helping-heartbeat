@@ -17,7 +17,9 @@ export const Route = createFileRoute("/refund-cancellation")({
       },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
+      { property: "og:url", content: "https://www.humanlink.in/refund-cancellation" },
     ],
+    links: [{ rel: "canonical", href: "https://www.humanlink.in/refund-cancellation" }],
   }),
   component: RefundPage,
 });
