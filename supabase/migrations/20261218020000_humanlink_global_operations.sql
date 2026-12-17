@@ -209,6 +209,10 @@ begin
     join public.humanlink_partner_profiles p on p.user_id = r.partner_user_id
     where r.referred_user_id = new.user_id and p.status = 'active';
   if v_partner is null then return new; end if;
+  if exists (select 1 from public.humanlink_partner_commissions where referred_user_id = new.user_id)
+     or exists (select 1 from public.humanlink_partner_global_commissions where referred_user_id = new.user_id) then
+    return new;
+  end if;
   v_commission := floor(new.amount::numeric * 0.20)::bigint;
   if v_commission <= 0 then return new; end if;
   insert into public.humanlink_partner_commissions (
