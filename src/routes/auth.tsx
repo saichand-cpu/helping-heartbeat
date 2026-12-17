@@ -27,8 +27,21 @@ function AuthPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/dashboard" });
+    const queryCode = new URLSearchParams(window.location.search).get("ref");
+    if (queryCode && /^[A-Z0-9]{4,20}$/i.test(queryCode.trim())) {
+      window.localStorage.setItem("humanlink_partner_referral", queryCode.trim().toUpperCase());
+    }
+    const referralCode = window.localStorage.getItem("humanlink_partner_referral");
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (data.session) {
+        if (referralCode) {
+          const { error } = await (supabase as any).rpc("attribute_humanlink_referral", {
+            _referral_code: referralCode,
+          });
+          if (!error) window.localStorage.removeItem("humanlink_partner_referral");
+        }
+        navigate({ to: "/dashboard" });
+      }
     });
   }, [navigate]);
 
@@ -242,6 +255,9 @@ function EmailAuthFlow() {
             data: {
               full_name: fullName.trim(),
               phone: phone.trim(),
+              humanlink_referral_code: typeof window !== "undefined"
+                ? window.localStorage.getItem("humanlink_partner_referral") ?? ""
+                : "",
             },
           },
         });
