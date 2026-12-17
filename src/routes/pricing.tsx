@@ -16,7 +16,9 @@ export const Route = createFileRoute("/pricing")({
       { name: "description", content: "Affordable subscriptions for individuals, creators, professionals, businesses, NGOs and institutions. Asking for help and volunteering stay free." },
       { property: "og:title", content: "Affordable HumanLink Plans" },
       { property: "og:description", content: "Simple, transparent plans for people and organisations growing their impact." },
+      { property: "og:url", content: "https://www.humanlink.in/pricing" },
     ],
+    links: [{ rel: "canonical", href: "https://www.humanlink.in/pricing" }],
   }),
   component: Pricing,
 });

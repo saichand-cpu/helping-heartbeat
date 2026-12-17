@@ -9,7 +9,9 @@ export const Route = createFileRoute("/about")({
     meta: [
       { title: "About — HumanLink" },
       { name: "description", content: "HumanLink connects people who need help with people ready to help. Learn our story." },
+      { property: "og:url", content: "https://www.humanlink.in/about" },
     ],
+    links: [{ rel: "canonical", href: "https://www.humanlink.in/about" }],
   }),
   component: About,
 });

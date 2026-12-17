@@ -35,7 +35,9 @@ export const Route = createFileRoute("/report-and-grievance")({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { property: "og:url", content: "https://www.humanlink.in/report-and-grievance" },
     ],
+    links: [{ rel: "canonical", href: "https://www.humanlink.in/report-and-grievance" }],
   }),
   component: GrievancePage,
 });

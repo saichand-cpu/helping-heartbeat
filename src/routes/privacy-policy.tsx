@@ -17,7 +17,9 @@ export const Route = createFileRoute("/privacy-policy")({
       },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
+      { property: "og:url", content: "https://www.humanlink.in/privacy-policy" },
     ],
+    links: [{ rel: "canonical", href: "https://www.humanlink.in/privacy-policy" }],
   }),
   component: PrivacyPage,
 });

@@ -18,7 +18,9 @@ export const Route = createFileRoute("/terms-of-service")({
       },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
+      { property: "og:url", content: "https://www.humanlink.in/terms-of-service" },
     ],
+    links: [{ rel: "canonical", href: "https://www.humanlink.in/terms-of-service" }],
   }),
   component: TermsPage,
 });

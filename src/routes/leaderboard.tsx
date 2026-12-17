@@ -17,7 +17,9 @@ export const Route = createFileRoute("/leaderboard")({
       { name: "description", content: "Top helpers ranked by karma. Celebrate the most kind people in the community." },
       { property: "og:title", content: "Top Helpers — HumanLink" },
       { property: "og:description", content: "See who is spreading the most kindness this week, month, and all-time." },
+      { property: "og:url", content: "https://www.humanlink.in/leaderboard" },
     ],
+    links: [{ rel: "canonical", href: "https://www.humanlink.in/leaderboard" }],
   }),
   component: LeaderboardPage,
 });
