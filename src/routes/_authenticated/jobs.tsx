@@ -99,6 +99,56 @@ function JobsTalentPage() {
     setCandidates((data ?? []).filter((c: Candidate) => c.user_id !== userId));
   };
 
+  const uploadResume = async (file?: File) => {
+    if (!userId || !file) return;
+    const allowed = ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+    if (!allowed.includes(file.type) || file.size > 10 * 1024 * 1024) { toast.error("Upload a PDF or DOCX file up to 10 MB"); return; }
+    setSaving(true);
+    const path = userId + "/" + Date.now() + "-" + file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const { error: uploadError } = await supabase.storage.from("humanlink-resumes").upload(path, file, { upsert: true, contentType: file.type });
+    if (uploadError) { setSaving(false); toast.error(uploadError.message); return; }
+    const { error } = await db.from("humanlink_candidate_profiles").upsert({ user_id: userId, resume_path: path });
+    setSaving(false);
+    if (error) { toast.error(error.message); return; }
+    setResumePath(path); toast.success("Resume uploaded privately");
+  };
+
+  const sendApplicationMessage = async (application: any) => {
+    const job = jobs.find(j => j.id === application.job_id);
+    const recipient = application.candidate_user_id === userId ? job?.employer_user_id : application.candidate_user_id;
+    const body = (messageDrafts[application.id] ?? "").trim();
+    if (!recipient || !body || !userId) return;
+    const { error } = await db.from("humanlink_messages").insert({ application_id: application.id, sender_user_id: userId, recipient_user_id: recipient, body });
+    if (error) { toast.error(error.message); return; }
+    setMessageDrafts(p => ({ ...p, [application.id]: "" })); toast.success("Message sent"); await load();
+  };
+
+  const scheduleInterview = async (application: any) => {
+    const scheduled = interviewDrafts[application.id];
+    const job = jobs.find(j => j.id === application.job_id);
+    if (!scheduled || !job || !userId) return;
+    const { error } = await db.from("humanlink_interviews").insert({
+      application_id: application.id, employer_user_id: userId, candidate_user_id: application.candidate_user_id,
+      scheduled_at: new Date(scheduled).toISOString(), duration_minutes: 30,
+    });
+    if (error) { toast.error(error.message); return; }
+    toast.success("Interview invitation sent"); await load();
+  };
+
+  const updateInterview = async (id: string, status: string) => {
+    const { error } = await db.from("humanlink_interviews").update({ status }).eq("id", id);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Interview updated"); await load();
+  };
+
+  const openResume = async (candidateId: string) => {
+    const { data: profile, error: profileError } = await db.from("humanlink_candidate_profiles").select("resume_path").eq("user_id", candidateId).maybeSingle();
+    if (profileError || !profile?.resume_path) { toast.error("No resume has been shared"); return; }
+    const { data, error } = await supabase.storage.from("humanlink-resumes").createSignedUrl(profile.resume_path, 60);
+    if (error || !data?.signedUrl) { toast.error(error?.message ?? "Resume access unavailable"); return; }
+    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+  };
+
   const saveCandidateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userId) return;
