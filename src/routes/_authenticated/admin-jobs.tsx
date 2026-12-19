@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { ArrowLeft, RefreshCw, Search, Users, BriefcaseBusiness, CreditCard, Activity, Download, Eye, FileText, MessageSquare, CalendarDays } from "lucide-react";
+import { ArrowLeft, RefreshCw, Search, Users, BriefcaseBusiness, CreditCard, Activity, Download, FileText, MessageSquare, CalendarDays } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin-jobs")({ component: AdminJobsPage });
 type Overview = {
@@ -95,6 +95,7 @@ function AdminJobsPage() {
       <Metric label="Applications" value={s.applications_total ?? 0} icon={Activity}/>
       <Metric label="Interviews" value={s.interviews_total ?? 0} icon={CalendarDays}/>
       <Metric label="Application messages" value={s.messages_total ?? 0} icon={MessageSquare}/>
+      <Metric label="Recruiter-plan revenue" value={moneyMinor(s.recruiter_revenue_minor ?? 0)} icon={CreditCard} note={`${s.recruiter_payments_count ?? 0} successful payments recorded`}/>
     </section>
     <div className="flex flex-wrap gap-2">{tabs.map(item=><Button key={item} size="sm" variant={tab===item ? "default":"outline"} onClick={()=>{setTab(item);setFilter("");}}>{item}</Button>)}</div>
     {tab !== "Overview" && <div className="flex items-center gap-2"><Search className="h-4 w-4 text-muted-foreground"/><Input className="max-w-md" placeholder="Filter this table by name, company, role, keyword, location…" value={filter} onChange={e=>setFilter(e.target.value)}/><span className="text-xs text-muted-foreground">Live filter</span></div>}
