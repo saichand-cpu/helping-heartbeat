@@ -655,10 +655,33 @@ function OfferPanel({
         </div>
       ))}
 
+      {!isOwner && request.status === "accepted" && request.helper_id === currentUserId && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3">
+          <div>
+            <p className="text-sm font-medium">Have you delivered the help?</p>
+            <p className="text-xs text-muted-foreground">Confirm delivery and HumanLink will automatically close this request.</p>
+          </div>
+          <Button size="sm" disabled={busy} onClick={async () => {
+            setBusy(true);
+            const { data, error } = await supabase.rpc("complete_help_request", { p_request_id: request.id });
+            setBusy(false);
+            if (error || data !== true) {
+              toast.error(error?.message || "Could not confirm delivery. Please refresh and try again.");
+              return;
+            }
+            onRequestChange("completed", currentUserId);
+            toast.success("Help confirmed. This request is now marked completed.");
+          }}>
+            {busy ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <CheckCircle2 className="h-4 w-4 mr-1" />}
+            Confirm help delivered
+          </Button>
+        </div>
+      )}
+
       {isOwner && request.status === "accepted" && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-accent/50 p-3">
-          <p className="text-sm">When the help is delivered, mark this request complete.</p>
-          <Button size="sm" disabled={busy} onClick={() => void completeRequest()}>Mark completed</Button>
+          <p className="text-sm">Once the helper confirms delivery, this request closes automatically. You can also confirm that you are satisfied.</p>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => void completeRequest()}>Confirm satisfied</Button>
         </div>
       )}
     </section>
