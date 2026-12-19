@@ -4,7 +4,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* HumanLink design system — Aurora Tide: deep teal, orchid, warm amber and soft ivory. */
+/* HumanLink global identity — Deep Royal Blue, Human Teal, Warm White and Gold. */
 
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
@@ -66,121 +66,121 @@
   --radius: 1.25rem; /* 20px — premium rounded */
 
   /* Surfaces — pure white primary, #F8FAFC secondary */
-  --background: #f7f8f5;
-  --foreground: #172b35;
+  --background: #F7F9FC;
+  --foreground: #253247;
 
   --card: #ffffff;
-  --card-foreground: #172b35;
+  --card-foreground: #253247;
   --popover: #ffffff;
-  --popover-foreground: #172b35;
+  --popover-foreground: #253247;
 
   /* Signature deep teal */
-  --primary: #0f766e;
+  --primary: #173B70;
   --primary-foreground: #ffffff;
 
   /* Orchid accent gives HumanLink a distinctive identity */
-  --brand: #7c3aed;
-  --brand-foreground: #ffffff;
+  --brand: #12A89D;
+  --brand-foreground: #253247;
 
-  --success: #0f9f78;
+  --success: #12A89D;
   --success-foreground: #ffffff;
 
   /* Warm amber for highlights and alerts */
-  --warning: #d97706;
+  --warning: #F2B84B;
   --warning-foreground: #ffffff;
 
-  --secondary: #eef3f1;
-  --secondary-foreground: #172b35;
-  --muted: #eef3f1;
-  --muted-foreground: #647780;
-  --accent: #f2eefe;
-  --accent-foreground: #5b21b6;
+  --secondary: #EAF0F7;
+  --secondary-foreground: #253247;
+  --muted: #EDF2F8;
+  --muted-foreground: #64748B;
+  --accent: #E5F5F3;
+  --accent-foreground: #126D67;
 
   /* Emergency red #EF4444 */
   --destructive: #dc5353;
   --destructive-foreground: #ffffff;
 
-  --border: #dce6e2;
-  --input: #dce6e2;
-  --ring: #0f766e;
+  --border: #DCE5EF;
+  --input: #DCE5EF;
+  --ring: #173B70;
 
-  --chart-1: #0f766e;
-  --chart-2: #7c3aed;
-  --chart-3: #e59a55;
-  --chart-4: #14b8a6;
-  --chart-5: #d97786;
+  --chart-1: #173B70;
+  --chart-2: #12A89D;
+  --chart-3: #F2B84B;
+  --chart-4: #5A8CCB;
+  --chart-5: #64748B;
 
-  --sidebar: #f7f8f5;
-  --sidebar-foreground: #172b35;
-  --sidebar-primary: #0f766e;
+  --sidebar: #F7F9FC;
+  --sidebar-foreground: #253247;
+  --sidebar-primary: #173B70;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #eef3f1;
-  --sidebar-accent-foreground: #172b35;
-  --sidebar-border: #dce6e2;
+  --sidebar-accent: #EAF0F7;
+  --sidebar-accent-foreground: #253247;
+  --sidebar-border: #DCE5EF;
   --sidebar-ring: #0f766e;
 
-  --gradient-hero: radial-gradient(at 15% 10%, rgb(15 118 110 / 0.12) 0px, transparent 55%),
-    radial-gradient(at 85% 5%, rgb(124 58 237 / 0.10) 0px, transparent 55%),
+  --gradient-hero: radial-gradient(at 15% 10%, rgb(23 59 112 / 0.12) 0px, transparent 55%),
+    radial-gradient(at 85% 5%, rgb(18 168 157 / 0.10) 0px, transparent 55%),
     radial-gradient(at 50% 100%, rgb(229 154 85 / 0.08) 0px, transparent 60%);
-  --gradient-brand: linear-gradient(135deg, #0f766e 0%, #14b8a6 52%, #7c3aed 100%);
-  --gradient-soft: linear-gradient(180deg, #ffffff 0%, #f1f5f1 100%);
+  --gradient-brand: linear-gradient(135deg, #173B70 0%, #12A89D 72%, #F2B84B 100%);
+  --gradient-soft: linear-gradient(180deg, #ffffff 0%, #F1F5FA 100%);
 
   /* Clean, subtle shadows — Apple/Notion feel */
-  --shadow-glow: 0 8px 24px -8px rgb(15 118 110 / 0.24);
-  --shadow-soft: 0 1px 2px rgb(23 43 53 / 0.04), 0 4px 16px -4px rgb(23 43 53 / 0.06);
-  --shadow-pop: 0 4px 8px rgb(23 43 53 / 0.04), 0 20px 40px -12px rgb(23 43 53 / 0.10);
+  --shadow-glow: 0 8px 24px -8px rgb(23 59 112 / 0.22);
+  --shadow-soft: 0 1px 2px rgb(37 50 71 / 0.04), 0 4px 16px -4px rgb(37 50 71 / 0.06);
+  --shadow-pop: 0 4px 8px rgb(37 50 71 / 0.04), 0 20px 40px -12px rgb(37 50 71 / 0.10);
 }
 
 .dark {
-  --background: #101d2a;
-  --foreground: #f4f7f5;
+  --background: #101D30;
+  --foreground: #F4F7FB;
 
-  --card: #172a38;
-  --card-foreground: #f4f7f5;
-  --popover: #172a38;
-  --popover-foreground: #f4f7f5;
+  --card: #172A42;
+  --card-foreground: #F4F7FB;
+  --popover: #172A42;
+  --popover-foreground: #F4F7FB;
 
-  --primary: #2dd4bf;
+  --primary: #12A89D;
   --primary-foreground: #ffffff;
 
-  --brand: #7c3aed;
-  --brand-foreground: #ffffff;
+  --brand: #12A89D;
+  --brand-foreground: #253247;
 
-  --success: #0f9f78;
+  --success: #12A89D;
   --success-foreground: #ffffff;
 
-  --warning: #d97706;
+  --warning: #F2B84B;
   --warning-foreground: #ffffff;
 
-  --secondary: #203746;
-  --secondary-foreground: #f4f7f5;
-  --muted: #203746;
-  --muted-foreground: #a8b9bd;
-  --accent: #30264a;
-  --accent-foreground: #e9ddff;
+  --secondary: #243B57;
+  --secondary-foreground: #F4F7FB;
+  --muted: #243B57;
+  --muted-foreground: #AAB9CC;
+  --accent: #1D4654;
+  --accent-foreground: #C9F2ED;
 
   --destructive: #dc5353;
   --destructive-foreground: #ffffff;
 
   --border: rgb(255 255 255 / 0.08);
   --input: rgb(255 255 255 / 0.10);
-  --ring: #2dd4bf;
+  --ring: #12A89D;
 
-  --sidebar: #101d2a;
-  --sidebar-foreground: #f4f7f5;
-  --sidebar-primary: #2dd4bf;
+  --sidebar: #101D30;
+  --sidebar-foreground: #F4F7FB;
+  --sidebar-primary: #12A89D;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #203746;
-  --sidebar-accent-foreground: #f4f7f5;
+  --sidebar-accent: #243B57;
+  --sidebar-accent-foreground: #F4F7FB;
   --sidebar-border: rgb(255 255 255 / 0.08);
   --sidebar-ring: #2dd4bf;
 
-  --gradient-hero: radial-gradient(at 15% 10%, rgb(45 212 191 / 0.18) 0px, transparent 55%),
-    radial-gradient(at 85% 5%, rgb(167 139 250 / 0.14) 0px, transparent 55%),
+  --gradient-hero: radial-gradient(at 15% 10%, rgb(18 168 157 / 0.18) 0px, transparent 55%),
+    radial-gradient(at 85% 5%, rgb(79 127 192 / 0.14) 0px, transparent 55%),
     radial-gradient(at 50% 100%, rgb(229 154 85 / 0.10) 0px, transparent 60%);
   --gradient-soft: linear-gradient(180deg, #101d2a 0%, #172a38 100%);
 
-  --shadow-glow: 0 8px 24px -8px rgb(45 212 191 / 0.38);
+  --shadow-glow: 0 8px 24px -8px rgb(18 168 157 / 0.32);
   --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px -4px rgb(0 0 0 / 0.4);
   --shadow-pop: 0 4px 8px rgb(0 0 0 / 0.3), 0 20px 40px -12px rgb(0 0 0 / 0.5);
 }
