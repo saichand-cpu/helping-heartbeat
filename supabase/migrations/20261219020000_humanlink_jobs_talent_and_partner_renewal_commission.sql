@@ -237,3 +237,29 @@ drop trigger if exists humanlink_create_partner_commission_after_payment on publ
 create trigger humanlink_create_partner_commission_after_payment
 after insert or update of status on public.payments
 for each row execute function private.create_humanlink_partner_commission();
+
+drop policy if exists "Paid employers manage application review status" on public.humanlink_job_applications;
+create policy "Paid employers manage application review status" on public.humanlink_job_applications
+for update to authenticated
+using (
+  exists (
+    select 1 from public.humanlink_jobs j
+    where j.id = job_id and j.employer_user_id = (select auth.uid())
+      and exists (
+        select 1 from public.subscriptions s
+        where s.user_id = (select auth.uid())
+          and s.tier = 'recruiter' and s.status = 'active' and s.expires_at > now()
+      )
+  )
+)
+with check (
+  exists (
+    select 1 from public.humanlink_jobs j
+    where j.id = job_id and j.employer_user_id = (select auth.uid())
+      and exists (
+        select 1 from public.subscriptions s
+        where s.user_id = (select auth.uid())
+          and s.tier = 'recruiter' and s.status = 'active' and s.expires_at > now()
+      )
+  )
+);
