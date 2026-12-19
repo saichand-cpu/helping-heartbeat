@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { Loader2, Lock, Eye, EyeOff, CheckCircle2, ArrowLeft } from "lucide-react";
@@ -47,15 +47,19 @@ function ResetPasswordPage() {
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  const recoveryDetected = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") setSessionState("ready");
+      if (event === "PASSWORD_RECOVERY") {
+        recoveryDetected.current = true;
+        setSessionState("ready");
+      }
     });
     supabase.auth.getSession().then(({ data }) => {
       if (cancelled) return;
-      setSessionState(data.session ? "ready" : "invalid");
+      setSessionState(data.session || recoveryDetected.current ? "ready" : "invalid");
     });
     return () => {
       cancelled = true;
