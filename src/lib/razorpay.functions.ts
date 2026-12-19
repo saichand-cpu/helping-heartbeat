@@ -23,6 +23,7 @@ const CANONICAL_PLANS = {
   healthcare: { name: "HumanLink Healthcare Partner", price_cents: 69900 },
   education: { name: "HumanLink Education Partner", price_cents: 29900 },
   csr: { name: "HumanLink CSR Partner", price_cents: 149900 },
+  recruiter: { name: "HumanLink Talent Search", price_cents: 300000 },
 } as const;
 type PlanKey = keyof typeof CANONICAL_PLANS;
 
