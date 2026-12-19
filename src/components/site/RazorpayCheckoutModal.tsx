@@ -77,7 +77,7 @@ export function RazorpayCheckoutModal({ open, onOpenChange, defaultTier = "plus"
         healthcare: rows.find((r) => r?.name === "HumanLink Healthcare Partner")?.id ?? null,
         education: rows.find((r) => r?.name === "HumanLink Education Partner")?.id ?? null,
         csr: rows.find((r) => r?.name === "HumanLink CSR Partner")?.id ?? null,
-        recruiter: rows.find((r) => r?.name === "HumanLink Talent Search")?.id ?? null,\n        recruiter: rows.find((r) => r?.name === "HumanLink Talent Search")?.id ?? null,
+        recruiter: rows.find((r) => r?.name === "HumanLink Talent Search")?.id ?? null,
       });
     })();
   }, [open, defaultTier]);
