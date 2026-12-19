@@ -97,3 +97,37 @@ with check (bucket_id='humanlink-resumes' and (storage.foldername(name))[1]=auth
 drop policy if exists "Candidate deletes own resume" on storage.objects;
 create policy "Candidate deletes own resume" on storage.objects for delete to authenticated
 using (bucket_id='humanlink-resumes' and (storage.foldername(name))[1]=auth.uid()::text);
+
+create or replace function private.guard_humanlink_recruiter_collaboration()
+returns trigger language plpgsql set search_path=pg_catalog,public as $$
+begin
+ if tg_table_name='humanlink_interviews' then
+  if new.id is distinct from old.id or new.application_id is distinct from old.application_id
+   or new.employer_user_id is distinct from old.employer_user_id
+   or new.candidate_user_id is distinct from old.candidate_user_id then
+   raise exception 'Interview participants and application are immutable';
+  end if;
+  if auth.uid()=old.candidate_user_id and (
+   new.scheduled_at is distinct from old.scheduled_at or new.duration_minutes is distinct from old.duration_minutes
+   or new.meeting_url is distinct from old.meeting_url or new.notes is distinct from old.notes
+   or new.status not in ('confirmed','cancelled')) then
+   raise exception 'Candidates may only confirm or cancel an interview';
+  end if;
+ elsif tg_table_name='humanlink_messages' then
+  if new.id is distinct from old.id or new.application_id is distinct from old.application_id
+   or new.sender_user_id is distinct from old.sender_user_id
+   or new.recipient_user_id is distinct from old.recipient_user_id
+   or new.body is distinct from old.body or new.created_at is distinct from old.created_at
+   or auth.uid() is distinct from old.recipient_user_id then
+   raise exception 'Recipients may only mark messages as read';
+  end if;
+ end if;
+ return new;
+end;
+$$;
+drop trigger if exists guard_humanlink_interview on public.humanlink_interviews;
+create trigger guard_humanlink_interview before update on public.humanlink_interviews
+for each row execute function private.guard_humanlink_recruiter_collaboration();
+drop trigger if exists guard_humanlink_message on public.humanlink_messages;
+create trigger guard_humanlink_message before update on public.humanlink_messages
+for each row execute function private.guard_humanlink_recruiter_collaboration();
