@@ -49,7 +49,7 @@ export function RazorpayCheckoutModal({ open, onOpenChange, defaultTier = "plus"
   const cancelPendingSubscription = useServerFn(cancelRazorpaySubscription);
   const [selected, setSelected] = useState<TierKey>(defaultTier);
   const [planIds, setPlanIds] = useState<Record<TierKey, string | null>>({
-    plus: null, creator: null, volunteer: null, professional: null, pro: null, ngo: null, business: null, business_growth: null, business_pro: null, healthcare: null, education: null, csr: null,
+    plus: null, creator: null, volunteer: null, professional: null, pro: null, ngo: null, business: null, business_growth: null, business_pro: null, healthcare: null, education: null, csr: null, recruiter: null,
   });
   const [loading, setLoading] = useState(false);
   const [stage, setStage] = useState<"pick" | "processing" | "done" | "error">("pick");
@@ -76,7 +76,8 @@ export function RazorpayCheckoutModal({ open, onOpenChange, defaultTier = "plus"
         business_pro: rows.find((r) => r?.name === "HumanLink Business Pro")?.id ?? null,
         healthcare: rows.find((r) => r?.name === "HumanLink Healthcare Partner")?.id ?? null,
         education: rows.find((r) => r?.name === "HumanLink Education Partner")?.id ?? null,
-        csr: rows.find((r) => r?.name === "HumanLink CSR Partner")?.id ?? null,\n        recruiter: rows.find((r) => r?.name === "HumanLink Talent Search")?.id ?? null,
+        csr: rows.find((r) => r?.name === "HumanLink CSR Partner")?.id ?? null,
+        recruiter: rows.find((r) => r?.name === "HumanLink Talent Search")?.id ?? null,\n        recruiter: rows.find((r) => r?.name === "HumanLink Talent Search")?.id ?? null,
       });
     })();
   }, [open, defaultTier]);
