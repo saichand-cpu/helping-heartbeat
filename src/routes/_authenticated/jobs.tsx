@@ -94,6 +94,18 @@ function JobsTalentPage() {
       (!loc || j.location?.toLowerCase().includes(loc)));
   }, [jobs, search, locationFilter]);
 
+  useEffect(() => {
+    if (tab !== "jobs" || (!search.trim() && !locationFilter.trim()) || !userId) return;
+    const timer = window.setTimeout(() => {
+      void db.from("humanlink_recruiter_search_events").insert({
+        actor_user_id: userId, search_type: "job_search",
+        query_text: search.trim() || null, location_filter: locationFilter.trim() || null,
+        filters: { source: "jobs_talent_workspace" }, result_count: filteredJobs.length,
+      });
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [tab, userId, search, locationFilter, filteredJobs.length]);
+
   const searchCandidates = async () => {
     if (!hasRecruiterPlan) { setOpenCheckout(true); return; }
     const q = search.trim();
@@ -103,7 +115,12 @@ function JobsTalentPage() {
     if (loc) query = query.ilike("location", `%${loc.replace(/[%_]/g," ")}%`);
     const { data, error } = await query;
     if (error) { toast.error(error.message); return; }
-    setCandidates((data ?? []).filter((c: Candidate) => c.user_id !== userId));
+    const visible = (data ?? []).filter((c: Candidate) => c.user_id !== userId);
+    setCandidates(visible);
+    void db.from("humanlink_recruiter_search_events").insert({
+      actor_user_id: userId, search_type: "candidate_search", query_text: q || null,
+      location_filter: loc || null, filters: { source: "jobs_talent_workspace" }, result_count: visible.length,
+    });
   };
 
   const uploadResume = async (file?: File) => {
