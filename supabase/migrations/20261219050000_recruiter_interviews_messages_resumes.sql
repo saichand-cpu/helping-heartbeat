@@ -131,3 +131,8 @@ for each row execute function private.guard_humanlink_recruiter_collaboration();
 drop trigger if exists guard_humanlink_message on public.humanlink_messages;
 create trigger guard_humanlink_message before update on public.humanlink_messages
 for each row execute function private.guard_humanlink_recruiter_collaboration();
+
+-- Applicants retain access to the job record for their own conversation/interview even if it closes.
+drop policy if exists "Applicants read jobs they applied to" on public.humanlink_jobs;
+create policy "Applicants read jobs they applied to" on public.humanlink_jobs for select to authenticated
+using (exists (select 1 from public.humanlink_job_applications a where a.job_id=id and a.candidate_user_id=auth.uid()));
