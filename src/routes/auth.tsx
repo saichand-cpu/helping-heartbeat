@@ -255,9 +255,12 @@ function EmailAuthFlow() {
         // Store phone numbers in E.164 format. The country selector supplies
         // the dialling prefix when the user enters a local mobile number.
         const selectedDialCode = GLOBAL_COUNTRIES.find((country) => country.code === countryCode)?.dialCode ?? "+91";
+        const dialCodeDigits = selectedDialCode.replace(/\\D/g, "");
         const normalizedPhone = phone.trim().startsWith("+")
           ? `+${phoneDigits}`
-          : `${selectedDialCode}${phoneDigits}`;
+          : phoneDigits.startsWith(dialCodeDigits)
+            ? `+${phoneDigits}`
+            : `${selectedDialCode}${phoneDigits}`;
 
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
@@ -284,38 +287,32 @@ function EmailAuthFlow() {
           return;
         }
 
-        // The signup trigger captures the referral code from trusted signup metadata.
-        if (typeof window !== "undefined") window.localStorage.removeItem("humanlink_partner_referral");
-        // Auto-confirmed users get a session immediately — log them straight in.
+        // Supabase intentionally returns a user with no identities for an
+        // email that is already registered. Do not attempt a password sign-in
+        // after this response: the password entered on the signup form may be
+        // new, not the password on the existing account.
+        if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          setMode("signin");
+          setNeedsConfirmation(false);
+          toast.info("An account may already exist for this email. Sign in with your existing password, or use Forgot password to reset it.");
+          return;
+        }
+
+        // Auto-confirmed users receive a session immediately.
         if (data.session) {
+          if (typeof window !== "undefined") window.localStorage.removeItem("humanlink_partner_referral");
           clearCooldown();
-          toast.success("Welcome to HumanLink");
+          toast.success("Your HumanLink account is ready. Welcome!");
           navigate({ to: getPostAuthDestination() });
           return;
         }
 
-        // No session: email confirmation is required. Try to sign in once
-        // in case confirmation is not strictly required; otherwise show the
-        // resend-confirmation state.
-        const { error: signInErr } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        });
-        if (signInErr) {
-          console.error("Post-signup sign-in error details:", signInErr);
-          if (/confirm/i.test(signInErr.message ?? "")) {
-            setNeedsConfirmation(true);
-            toast.success("Account created — check your inbox for the verification link before signing in.");
-          } else {
-            toast.error(normalizeAuthError(signInErr, "Signed up, please sign in."));
-          }
-          setMode("signin");
-          return;
-        }
-        window.localStorage.removeItem("humanlink_partner_referral");
-        clearCooldown();
-        toast.success("Welcome to HumanLink");
-        navigate({ to: getPostAuthDestination() });
+        // A new account without a session is awaiting email confirmation.
+        // Never try to sign in with a password just submitted to signup.
+        setNeedsConfirmation(true);
+        setMode("signin");
+        toast.success("Account created. Check your email for the confirmation link, then sign in.");
+        return;
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -327,8 +324,10 @@ function EmailAuthFlow() {
           if (/confirm/i.test(error.message ?? "")) {
             setNeedsConfirmation(true);
             toast.error("Your email isn't confirmed yet. Resend the confirmation email below.");
+          } else if (/invalid login credentials|invalid_credentials/i.test(error.message ?? "") || (error as { code?: string }).code === "invalid_credentials") {
+            toast.error("Email or password doesn't match. Check your details or use Forgot password to reset your password.");
           } else {
-            toast.error(normalizeAuthError(error, "Invalid email or password."));
+            toast.error(normalizeAuthError(error, "Unable to sign in. Please try again."));
           }
           return;
         }

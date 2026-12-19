@@ -47,13 +47,19 @@ function ForgotPasswordPage() {
     setLastSubmit(now);
     setLoading(true);
     try {
-      await supabase.auth.resetPasswordForEmail(email.trim(), {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
         redirectTo: `${window.location.origin}/reset-password`,
       });
-      // Always show generic success (don't leak whether email exists)
+      if (error) {
+        console.error("Password reset request failed:", error);
+        toast.error(error.message || "We couldn't send the reset email. Please try again later.");
+        return;
+      }
+      // Keep the response generic so account existence is not disclosed.
       setSent(true);
-    } catch {
-      setSent(true);
+    } catch (error) {
+      console.error("Password reset request failed:", error);
+      toast.error("We couldn't send the reset email. Please try again later.");
     } finally {
       setLoading(false);
     }
