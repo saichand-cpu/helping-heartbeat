@@ -198,8 +198,8 @@ begin
     return new;
   end if;
 
-  if tg_op = 'UPDATE' and old.status is not distinct from 'paid' then
-    return new;
+  if tg_op = 'UPDATE' then
+    if old.status is not distinct from 'paid' then return new; end if;
   end if;
 
   perform pg_advisory_xact_lock(hashtextextended(new.user_id::text, 0));
