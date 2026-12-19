@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { RazorpayCheckoutModal } from "@/components/site/RazorpayCheckoutModal";
 import { toast } from "sonner";
+import { RecruiterHiringWorkspace } from "@/components/jobs/RecruiterHiringWorkspace";
 
 export const Route = createFileRoute("/_authenticated/jobs")({ component: JobsTalentPage });
 
@@ -166,7 +167,7 @@ function JobsTalentPage() {
 
     <nav className="flex flex-wrap gap-2">
       {([
-        ["jobs","Find jobs"],["candidates","Find candidates"],["my-profile","My candidate profile"],["my-jobs","My hiring & applications"],
+        ["jobs","Find jobs"],["candidates","Find candidates"],["my-profile","My candidate profile"],["my-jobs","My hiring & applications"],["recruiter","Recruiter workspace"],
       ] as const).map(([key,label]) => <Button key={key} size="sm" variant={tab===key ? "default":"outline"} onClick={() => {setTab(key); if(key==="candidates" && hasRecruiterPlan) void searchCandidates();}}>{label}</Button>)}
       <Button size="sm" variant="ghost" onClick={() => void load()}><RefreshCw className="mr-1 h-4 w-4"/>Refresh</Button>
     </nav>
@@ -189,6 +190,8 @@ function JobsTalentPage() {
       <div className="grid gap-3 md:grid-cols-2">{candidates.map(c=><article key={c.user_id} className="rounded-2xl border bg-card p-5"><div className="flex items-center gap-2"><Users className="h-5 w-5 text-primary"/><h3 className="font-bold">{c.headline || c.profession || "Candidate"}</h3></div><p className="mt-2 text-sm text-muted-foreground">{c.profession} · {c.experience_years} years experience</p><p className="mt-1 text-xs text-muted-foreground inline-flex items-center gap-1"><MapPin className="h-3 w-3"/>{c.location || "Location not specified"}</p>{c.education && <p className="mt-2 text-sm inline-flex items-center gap-2"><GraduationCap className="h-4 w-4"/>{c.education}</p>}<div className="mt-3 flex flex-wrap gap-1">{c.skills.map(s=><Badge key={s} variant="secondary">{s}</Badge>)}</div><p className="mt-3 text-xs text-muted-foreground">Candidate has opted in to discovery. Contact details are not shared in search results.</p></article>)}</div>
       {!candidates.length && <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">Search for candidates by skill, role or location. Only opted-in profiles are shown.</div>}</>}
     </section>}
+
+    {tab === "recruiter" && <RecruiterHiringWorkspace userId={userId} hasRecruiterPlan={hasRecruiterPlan} />}
 
     {tab === "my-profile" && <form onSubmit={saveCandidateProfile} className="rounded-3xl border bg-card p-5 md:p-7 space-y-4">
       <div><h2 className="text-xl font-bold">Your candidate profile</h2><p className="text-sm text-muted-foreground">Create a free professional profile. You control whether subscribed recruiters can discover it.</p></div>
