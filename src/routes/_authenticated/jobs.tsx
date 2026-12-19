@@ -145,6 +145,16 @@ function JobsTalentPage() {
     await load();
   };
 
+  const reviewApplication = async (id: string, status: string) => {
+    if (saving) return;
+    setSaving(true);
+    const { error } = await db.rpc("humanlink_review_application", { p_application_id: id, p_status: status });
+    setSaving(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Application status updated");
+    await load();
+  };
+
   const myJobs = jobs.filter(j => j.employer_user_id === userId);
   const myApplications = applications.filter(a => a.candidate_user_id === userId);
   const employerApplications = applications.filter(a => myJobs.some(j => j.id === a.job_id));
@@ -214,7 +224,14 @@ function JobsTalentPage() {
         <Input value={jobDraft.skills} onChange={e=>setJobDraft(p=>({...p,skills:e.target.value}))} placeholder="Required skills, comma separated"/>
         <Button disabled={saving || !hasRecruiterPlan} className="w-full">{saving ? "Publishing…" : "Publish job opening"}</Button>
       </form>
-      <div className="rounded-3xl border bg-card p-5 space-y-4"><h2 className="text-xl font-bold">Your job openings</h2>{myJobs.map(j=><article key={j.id} className="rounded-xl border p-3"><div className="font-semibold">{j.title}</div><div className="text-xs text-muted-foreground">{j.company_name} · {j.location}</div><Badge className="mt-2">{j.status}</Badge><div className="mt-2 text-xs text-muted-foreground">{employerApplications.filter(a=>a.job_id===j.id).length} applications</div></article>)}{!myJobs.length && <p className="text-sm text-muted-foreground">You have not published any jobs yet.</p>}<h3 className="pt-3 font-semibold">Your applications</h3>{myApplications.map(a=><div key={a.id} className="rounded-xl border p-3 text-sm">Application status: <Badge variant="secondary">{a.status}</Badge></div>)}{!myApplications.length && <p className="text-xs text-muted-foreground">Your submitted applications will appear here.</p>}</div>
+      <div className="rounded-3xl border bg-card p-5 space-y-4"><h2 className="text-xl font-bold">Your job openings</h2>{myJobs.map(j=><article key={j.id} className="rounded-xl border p-3"><div className="font-semibold">{j.title}</div><div className="text-xs text-muted-foreground">{j.company_name} · {j.location}</div><Badge className="mt-2">{j.status}</Badge><div className="mt-2 text-xs text-muted-foreground">{employerApplications.filter(a=>a.job_id===j.id).length} applications</div>
+        {employerApplications.filter(a=>a.job_id===j.id).map(a=><div key={a.id} className="mt-3 space-y-2 rounded-lg border p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium">Applicant · {a.candidate_user_id.slice(0,8)}</span><Badge variant="secondary">{a.status}</Badge></div>
+          {a.cover_note && <p className="text-sm">{a.cover_note}</p>}
+          {a.status !== "withdrawn" && <select aria-label="Review application status" className="h-9 w-full rounded-md border bg-background px-2 text-sm" disabled={saving || !hasRecruiterPlan} value={a.status} onChange={e=>void reviewApplication(a.id,e.target.value)}>
+            <option value="submitted" disabled>Submitted</option><option value="reviewing">Reviewing</option><option value="shortlisted">Shortlisted</option><option value="rejected">Rejected</option><option value="hired">Hired</option>
+          </select>}
+        </div>)}</article>)}{!myJobs.length && <p className="text-sm text-muted-foreground">You have not published any jobs yet.</p>}<h3 className="pt-3 font-semibold">Your applications</h3>{myApplications.map(a=><div key={a.id} className="rounded-xl border p-3 text-sm">{jobs.find(j=>j.id===a.job_id)?.title ?? "Job"} · Application status: <Badge variant="secondary">{a.status}</Badge></div>)}{!myApplications.length && <p className="text-xs text-muted-foreground">Your submitted applications will appear here.</p>}</div>
     </section>}
 
     <RazorpayCheckoutModal open={openCheckout} defaultTier="recruiter" onOpenChange={setOpenCheckout} onSuccess={()=>void load()}/>
