@@ -183,7 +183,7 @@ export function HumiAssistant() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 24, scale: 0.96 }}
             transition={{ type: "spring", stiffness: 280, damping: 26 }}
-            className="fixed z-50 inset-x-3 bottom-3 lg:inset-auto lg:right-6 lg:bottom-6 lg:w-[420px] lg:h-[640px] max-h-[85vh] flex flex-col rounded-3xl border border-border bg-background/95 backdrop-blur-xl shadow-pop overflow-hidden"
+            className="fixed z-50 inset-x-2 bottom-[max(0.75rem,env(safe-area-inset-bottom))] h-[min(78dvh,640px)] max-h-[calc(100dvh-2rem)] flex min-h-0 flex-col rounded-3xl border border-border bg-background/95 backdrop-blur-xl shadow-pop overflow-hidden sm:inset-x-3 lg:inset-auto lg:right-6 lg:bottom-6 lg:w-[420px] lg:h-[640px] lg:max-h-[85vh]"
           >
             {/* Header */}
             <div className="flex items-center gap-3 px-4 py-3 border-b border-border bg-gradient-to-r from-fuchsia-500/10 via-violet-500/10 to-indigo-500/10">
@@ -203,7 +203,7 @@ export function HumiAssistant() {
             </div>
 
             {/* Messages */}
-            <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+            <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-4">
               {messages.length === 0 && (
                 <div className="text-center text-sm text-muted-foreground space-y-3 mt-6">
                   <div className="mx-auto h-14 w-14 rounded-2xl bg-gradient-to-br from-primary to-primary grid place-items-center text-primary-foreground">
@@ -281,7 +281,7 @@ export function HumiAssistant() {
             )}
 
             {/* Composer */}
-            <div className="border-t border-border p-3 flex items-end gap-2">
+            <div className="shrink-0 border-t border-border p-3 flex items-end gap-2">
               <input ref={fileRef} type="file" multiple hidden accept="image/*,application/pdf,text/plain,text/markdown,application/json" onChange={pickFiles} />
               <input ref={cameraRef} type="file" hidden accept="image/*" capture="environment" onChange={pickFiles} />
               <Button type="button" variant="ghost" size="icon" onClick={() => fileRef.current?.click()} aria-label="Attach file">
