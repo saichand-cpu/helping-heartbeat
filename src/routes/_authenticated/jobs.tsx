@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BriefcaseBusiness, Building2, Search, Users, MapPin, GraduationCap, BadgeCheck, LockKeyhole, Plus, RefreshCw } from "lucide-react";
+import { BriefcaseBusiness, Building2, Search, Users, MapPin, GraduationCap, BadgeCheck, LockKeyhole, Plus, RefreshCw, CalendarDays, MessageSquare, Send, FileUp, Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +36,11 @@ function JobsTalentPage() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [applications, setApplications] = useState<any[]>([]);
+  const [messages, setMessages] = useState<any[]>([]);
+  const [interviews, setInterviews] = useState<any[]>([]);
+  const [resumePath, setResumePath] = useState("");
+  const [messageDrafts, setMessageDrafts] = useState<Record<string,string>>({});
+  const [interviewDrafts, setInterviewDrafts] = useState<Record<string,string>>({});
   const [tab, setTab] = useState<"jobs" | "candidates" | "my-profile" | "my-jobs">("jobs");
   const [search, setSearch] = useState("");
   const [locationFilter, setLocationFilter] = useState("");
@@ -56,22 +61,26 @@ function JobsTalentPage() {
     setUserId(uid);
     if (!uid) { setLoading(false); return; }
 
-    const [plan, profile, jobRows, appRows] = await Promise.all([
+    const [plan, profile, jobRows, appRows, messageRows, interviewRows] = await Promise.all([
       db.from("subscriptions").select("id").eq("user_id", uid).eq("tier", "recruiter")
         .eq("status", "active").gt("expires_at", new Date().toISOString()).limit(1),
       db.from("humanlink_candidate_profiles").select("*").eq("user_id", uid).maybeSingle(),
       db.from("humanlink_jobs").select("*").order("created_at", { ascending: false }).limit(100),
       db.from("humanlink_job_applications").select("id, job_id, candidate_user_id, status, cover_note, created_at").order("created_at", { ascending: false }).limit(100),
+      db.from("humanlink_messages").select("*").order("created_at", { ascending: true }).limit(300),
+      db.from("humanlink_interviews").select("*").order("scheduled_at", { ascending: true }).limit(100),
     ]);
     setHasRecruiterPlan(Boolean(plan.data?.length));
-    if (profile.data) setCandidateProfile({
+    if (profile.data) { setResumePath(profile.data.resume_path ?? ""); setCandidateProfile({
       headline: profile.data.headline ?? "", profession: profile.data.profession ?? "",
       experience_years: String(profile.data.experience_years ?? 0), education: profile.data.education ?? "",
       skills: (profile.data.skills ?? []).join(", "), location: profile.data.location ?? "",
       employment_preference: profile.data.employment_preference ?? "any", discoverable: Boolean(profile.data.discoverable),
-    });
+    }); }
     setJobs((jobRows.data ?? []) as Job[]);
     setApplications(appRows.data ?? []);
+    setMessages(messageRows.data ?? []);
+    setInterviews(interviewRows.data ?? []);
     setLoading(false);
   }, []);
 
@@ -95,6 +104,56 @@ function JobsTalentPage() {
     const { data, error } = await query;
     if (error) { toast.error(error.message); return; }
     setCandidates((data ?? []).filter((c: Candidate) => c.user_id !== userId));
+  };
+
+  const uploadResume = async (file?: File) => {
+    if (!userId || !file) return;
+    const allowed = ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+    if (!allowed.includes(file.type) || file.size > 10 * 1024 * 1024) { toast.error("Upload a PDF or DOCX file up to 10 MB"); return; }
+    setSaving(true);
+    const path = userId + "/" + Date.now() + "-" + file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const { error: uploadError } = await supabase.storage.from("humanlink-resumes").upload(path, file, { upsert: true, contentType: file.type });
+    if (uploadError) { setSaving(false); toast.error(uploadError.message); return; }
+    const { error } = await db.from("humanlink_candidate_profiles").upsert({ user_id: userId, resume_path: path });
+    setSaving(false);
+    if (error) { toast.error(error.message); return; }
+    setResumePath(path); toast.success("Resume uploaded privately");
+  };
+
+  const sendApplicationMessage = async (application: any) => {
+    const job = jobs.find(j => j.id === application.job_id);
+    const recipient = application.candidate_user_id === userId ? job?.employer_user_id : application.candidate_user_id;
+    const body = (messageDrafts[application.id] ?? "").trim();
+    if (!recipient || !body || !userId) return;
+    const { error } = await db.from("humanlink_messages").insert({ application_id: application.id, sender_user_id: userId, recipient_user_id: recipient, body });
+    if (error) { toast.error(error.message); return; }
+    setMessageDrafts(p => ({ ...p, [application.id]: "" })); toast.success("Message sent"); await load();
+  };
+
+  const scheduleInterview = async (application: any) => {
+    const scheduled = interviewDrafts[application.id];
+    const job = jobs.find(j => j.id === application.job_id);
+    if (!scheduled || !job || !userId) return;
+    const { error } = await db.from("humanlink_interviews").insert({
+      application_id: application.id, employer_user_id: userId, candidate_user_id: application.candidate_user_id,
+      scheduled_at: new Date(scheduled).toISOString(), duration_minutes: 30,
+    });
+    if (error) { toast.error(error.message); return; }
+    toast.success("Interview invitation sent"); await load();
+  };
+
+  const updateInterview = async (id: string, status: string) => {
+    const { error } = await db.from("humanlink_interviews").update({ status }).eq("id", id);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Interview updated"); await load();
+  };
+
+  const openResume = async (candidateId: string) => {
+    const { data: profile, error: profileError } = await db.from("humanlink_candidate_profiles").select("resume_path").eq("user_id", candidateId).maybeSingle();
+    if (profileError || !profile?.resume_path) { toast.error("No resume has been shared"); return; }
+    const { data, error } = await supabase.storage.from("humanlink-resumes").createSignedUrl(profile.resume_path, 60);
+    if (error || !data?.signedUrl) { toast.error(error?.message ?? "Resume access unavailable"); return; }
+    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
   };
 
   const saveCandidateProfile = async (e: React.FormEvent) => {
@@ -208,7 +267,7 @@ function JobsTalentPage() {
       <Input value={candidateProfile.skills} onChange={e=>setCandidateProfile(p=>({...p,skills:e.target.value}))} placeholder="Skills, comma separated"/>
       <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={candidateProfile.employment_preference} onChange={e=>setCandidateProfile(p=>({...p,employment_preference:e.target.value}))}><option value="any">Any work type</option>{employmentOptions.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
       <label className="flex items-start gap-3 rounded-xl border p-4 text-sm"><input type="checkbox" checked={candidateProfile.discoverable} onChange={e=>setCandidateProfile(p=>({...p,discoverable:e.target.checked}))} className="mt-1"/><span><strong>Allow recruiter discovery</strong><span className="block text-xs text-muted-foreground">When enabled, subscribed employers and HR teams can see your skills, experience, education and location. Your phone, email and resume are not exposed in search.</span></span></label>
-      <Button disabled={saving}>{saving ? "Saving…" : "Save candidate profile"}</Button>
+      <div className="rounded-xl border p-4 space-y-2"><div className="flex items-center gap-2 text-sm font-semibold"><FileUp className="h-4 w-4"/>Private resume</div><p className="text-xs text-muted-foreground">PDF or DOCX, maximum 10 MB. Only you and subscribed employers you have applied to can access it.</p><input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={saving} onChange={e=>void uploadResume(e.target.files?.[0])}/>{resumePath && <Badge variant="secondary">Resume uploaded</Badge>}</div><Button disabled={saving}>{saving ? "Saving…" : "Save candidate profile"}</Button>
     </form>}
 
     {tab === "my-jobs" && <section className="grid gap-5 lg:grid-cols-2">
@@ -228,10 +287,12 @@ function JobsTalentPage() {
         {employerApplications.filter(a=>a.job_id===j.id).map(a=><div key={a.id} className="mt-3 space-y-2 rounded-lg border p-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium">Applicant · {a.candidate_user_id.slice(0,8)}</span><Badge variant="secondary">{a.status}</Badge></div>
           {a.cover_note && <p className="text-sm">{a.cover_note}</p>}
-          {a.status !== "withdrawn" && <select aria-label="Review application status" className="h-9 w-full rounded-md border bg-background px-2 text-sm" disabled={saving || !hasRecruiterPlan} value={a.status} onChange={e=>void reviewApplication(a.id,e.target.value)}>
+          {a.status !== "withdrawn" && <><Button size="sm" variant="outline" onClick={()=>void openResume(a.candidate_user_id)}><Download className="mr-1 h-3 w-3"/>View shared resume</Button><div className="flex gap-2"><Input type="datetime-local" value={interviewDrafts[a.id] ?? ""} onChange={e=>setInterviewDrafts(p=>({...p,[a.id]:e.target.value}))}/><Button size="sm" variant="outline" disabled={!hasRecruiterPlan || !interviewDrafts[a.id]} onClick={()=>void scheduleInterview(a)}><CalendarDays className="mr-1 h-3 w-3"/>Invite</Button></div></>}{a.status !== "withdrawn" && <select aria-label="Review application status" className="h-9 w-full rounded-md border bg-background px-2 text-sm" disabled={saving || !hasRecruiterPlan} value={a.status} onChange={e=>void reviewApplication(a.id,e.target.value)}>
             <option value="submitted" disabled>Submitted</option><option value="reviewing">Reviewing</option><option value="shortlisted">Shortlisted</option><option value="rejected">Rejected</option><option value="hired">Hired</option>
           </select>}
-        </div>)}</article>)}{!myJobs.length && <p className="text-sm text-muted-foreground">You have not published any jobs yet.</p>}<h3 className="pt-3 font-semibold">Your applications</h3>{myApplications.map(a=><div key={a.id} className="rounded-xl border p-3 text-sm">{jobs.find(j=>j.id===a.job_id)?.title ?? "Job"} · Application status: <Badge variant="secondary">{a.status}</Badge></div>)}{!myApplications.length && <p className="text-xs text-muted-foreground">Your submitted applications will appear here.</p>}</div>
+          <div className="space-y-2 border-t pt-2"><div className="flex items-center gap-2 text-xs font-semibold"><MessageSquare className="h-3 w-3"/>Conversation</div>{messages.filter(m=>m.application_id===a.id).map(m=><div key={m.id} className="rounded-lg bg-muted p-2 text-xs"><span className="font-semibold">{m.sender_user_id===userId ? "You" : "Applicant"}:</span> {m.body}</div>)}<div className="flex gap-2"><Input value={messageDrafts[a.id] ?? ""} onChange={e=>setMessageDrafts(p=>({...p,[a.id]:e.target.value}))} placeholder="Write a message" maxLength={5000}/><Button size="icon" aria-label="Send message" onClick={()=>void sendApplicationMessage(a)} disabled={!(messageDrafts[a.id] ?? "").trim()}><Send className="h-4 w-4"/></Button></div></div>
+          {interviews.filter(i=>i.application_id===a.id).map(i=><div key={i.id} className="rounded-lg border p-2 text-xs"><div className="font-semibold">Interview · {new Date(i.scheduled_at).toLocaleString()} · {i.status}</div>{i.status==="proposed" && i.candidate_user_id===userId && <div className="mt-2 flex gap-2"><Button size="sm" onClick={()=>void updateInterview(i.id,"confirmed")}>Confirm</Button><Button size="sm" variant="outline" onClick={()=>void updateInterview(i.id,"cancelled")}>Cancel</Button></div>}</div>)}
+        </div>)}</article>)}{!myJobs.length && <p className="text-sm text-muted-foreground">You have not published any jobs yet.</p>}<h3 className="pt-3 font-semibold">Your applications</h3>{myApplications.map(a=><article key={a.id} className="rounded-xl border p-3 space-y-2 text-sm"><div className="font-semibold">{jobs.find(j=>j.id===a.job_id)?.title ?? "Job"} · <Badge variant="secondary">{a.status}</Badge></div><div className="text-xs font-semibold">Messages</div>{messages.filter(m=>m.application_id===a.id).map(m=><div key={m.id} className="rounded-lg bg-muted p-2 text-xs"><b>{m.sender_user_id===userId ? "You" : "Employer"}:</b> {m.body}</div>)}<div className="flex gap-2"><Input value={messageDrafts[a.id] ?? ""} onChange={e=>setMessageDrafts(p=>({...p,[a.id]:e.target.value}))} placeholder="Message employer" maxLength={5000}/><Button size="icon" aria-label="Send message" onClick={()=>void sendApplicationMessage(a)} disabled={!(messageDrafts[a.id] ?? "").trim()}><Send className="h-4 w-4"/></Button></div>{interviews.filter(i=>i.application_id===a.id).map(i=><div key={i.id} className="rounded-lg border p-2 text-xs">Interview invitation: {new Date(i.scheduled_at).toLocaleString()} · {i.status}{i.status==="proposed" && <div className="mt-2 flex gap-2"><Button size="sm" onClick={()=>void updateInterview(i.id,"confirmed")}>Confirm</Button><Button size="sm" variant="outline" onClick={()=>void updateInterview(i.id,"cancelled")}>Cancel</Button></div>}</div>)}</article>)}{!myApplications.length && <p className="text-xs text-muted-foreground">Your submitted applications will appear here.</p>}</div>
     </section>}
 
     <RazorpayCheckoutModal open={openCheckout} defaultTier="recruiter" onOpenChange={setOpenCheckout} onSuccess={()=>void load()}/>
