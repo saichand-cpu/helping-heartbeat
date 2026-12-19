@@ -234,7 +234,8 @@ function EmailAuthFlow() {
   const cooldownSec = Math.ceil(remainingCooldown / 1000);
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const validPassword = password.length >= 8;
-  const validPhone = phone.trim().length === 0 || /^\+?[\d\s\-()]{7,20}$/.test(phone.trim());
+  const phoneDigits = phone.replace(/\D/g, "");
+  const validPhone = phone.trim().length === 0 || (phoneDigits.length >= 7 && phoneDigits.length <= 15 && /^\+?[\d\s\-()]+$/.test(phone.trim()));
   const validName = fullName.trim().length >= 2;
 
   const canSubmit =
@@ -251,6 +252,13 @@ function EmailAuthFlow() {
     setNeedsConfirmation(false);
     try {
       if (mode === "signup") {
+        // Store phone numbers in E.164 format. The country selector supplies
+        // the dialling prefix when the user enters a local mobile number.
+        const selectedDialCode = GLOBAL_COUNTRIES.find((country) => country.code === countryCode)?.dialCode ?? "+91";
+        const normalizedPhone = phone.trim().startsWith("+")
+          ? `+${phoneDigits}`
+          : `${selectedDialCode}${phoneDigits}`;
+
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
