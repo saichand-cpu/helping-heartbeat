@@ -250,11 +250,11 @@ function JobsTalentPage() {
       </div>
     </header>
 
-    <nav className="flex flex-wrap gap-2">
+    <nav aria-label="Jobs and talent sections" className="flex min-w-0 gap-2 overflow-x-auto overscroll-x-contain pb-1 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {([
         ["jobs","Find jobs"],["candidates","Find candidates"],["my-profile","My candidate profile"],["my-jobs","My hiring & applications"],
-      ] as const).map(([key,label]) => <Button key={key} size="sm" variant={tab===key ? "default":"outline"} onClick={() => {setTab(key); if(key==="candidates" && hasRecruiterPlan) void searchCandidates();}}>{label}</Button>)}
-      <Button size="sm" variant="ghost" onClick={() => void load()}><RefreshCw className="mr-1 h-4 w-4"/>Refresh</Button>
+      ] as const).map(([key,label]) => <Button key={key} size="sm" className="shrink-0 whitespace-nowrap" variant={tab===key ? "default":"outline"} onClick={() => {setTab(key); if(key==="candidates" && hasRecruiterPlan) void searchCandidates();}}>{label}</Button>)}
+      <Button size="sm" className="shrink-0" variant="ghost" onClick={() => void load()}><RefreshCw className="mr-1 h-4 w-4"/>Refresh</Button>
     </nav>
 
     {tab === "jobs" && <section className="space-y-4">

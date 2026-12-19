@@ -171,18 +171,21 @@ function AuthedLayout() {
 
         <HumiAssistant />
 
-        <div className="lg:hidden fixed bottom-2 left-2 right-2 z-40">
+        <div
+          className="lg:hidden fixed left-2 right-2 z-40"
+          style={{ bottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
+        >
           <div className="rounded-2xl border border-border bg-card/95 backdrop-blur-xl shadow-pop px-1 py-1 grid grid-cols-6 gap-0.5">
             {primaryNav.map((n) => (
               <Link key={n.to} to={n.to} activeOptions={{ exact: n.to === "/dashboard" }}
                 activeProps={{ className: "text-primary bg-primary/10" }}
                 inactiveProps={{ className: "text-muted-foreground" }}
-                className="flex flex-col items-center justify-center gap-0.5 py-2 rounded-xl text-[10px] font-medium transition-colors min-w-0">
+                className="flex min-h-12 touch-manipulation flex-col items-center justify-center gap-0.5 py-2 rounded-xl text-[10px] font-medium transition-colors min-w-0">
                 <n.icon className="h-5 w-5" /><span className="truncate max-w-full">{humanLinkLabel(n.label, language)}</span>
               </Link>
             ))}
             <DropdownMenu>
-              <DropdownMenuTrigger className="flex flex-col items-center justify-center gap-0.5 py-2 rounded-xl text-[10px] font-medium text-muted-foreground data-[state=open]:text-primary data-[state=open]:bg-primary/10">
+              <DropdownMenuTrigger className="flex min-h-12 touch-manipulation flex-col items-center justify-center gap-0.5 py-2 rounded-xl text-[10px] font-medium text-muted-foreground data-[state=open]:text-primary data-[state=open]:bg-primary/10">
                 <MoreHorizontal className="h-5 w-5" /><span>{humanLinkLabel("More", language)}</span>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" side="top" className="mb-2 w-60 rounded-2xl">
