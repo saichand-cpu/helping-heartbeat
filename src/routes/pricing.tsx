@@ -48,6 +48,7 @@ const PLANS: Plan[] = [
   { key: "education", name: "Education Partner", price: 299, audience: "Schools & colleges", tagline: "Connect learners with opportunities", perks: ["Student volunteering", "Community campaigns", "Impact insights"], icon: GraduationCap, accent: "blue" },
   { key: "healthcare", name: "Healthcare Partner", price: 699, audience: "Clinics & healthcare organisations", tagline: "Build trusted community outreach", perks: ["Organisation profile", "Community campaigns", "Outreach insights"], icon: Stethoscope, accent: "blue" },
   { key: "csr", name: "CSR Partner", price: 1499, audience: "Corporate & institutional teams", tagline: "Coordinate employee volunteering and impact", perks: ["CSR campaigns", "Employee volunteering", "Impact dashboard"], icon: Building2, accent: "gold" },
+  { key: "recruiter", name: "Talent Search", price: 3000, audience: "Employers, HR teams & recruiters", tagline: "Find candidates and manage hiring from HumanLink", perks: ["Search opt-in candidate profiles", "Publish job openings", "Review candidate applications", "Filter by skills, experience and location"], icon: BriefcaseBusiness, accent: "blue" },
 ];
 
 function Pricing() {
