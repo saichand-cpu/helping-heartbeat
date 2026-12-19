@@ -95,7 +95,7 @@ function JobsTalentPage() {
   }, [jobs, search, locationFilter]);
 
   useEffect(() => {
-    if (tab !== "jobs" || (!search.trim() && !locationFilter.trim()) || !userId) return;
+    if (tab !== "jobs" || !hasRecruiterPlan || (!search.trim() && !locationFilter.trim()) || !userId) return;
     const timer = window.setTimeout(() => {
       void db.from("humanlink_recruiter_search_events").insert({
         actor_user_id: userId, search_type: "job_search",
@@ -104,7 +104,7 @@ function JobsTalentPage() {
       });
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [tab, userId, search, locationFilter, filteredJobs.length]);
+  }, [tab, userId, hasRecruiterPlan, search, locationFilter, filteredJobs.length]);
 
   const searchCandidates = async () => {
     if (!hasRecruiterPlan) { setOpenCheckout(true); return; }
