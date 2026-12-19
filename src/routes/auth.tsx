@@ -235,6 +235,7 @@ function EmailAuthFlow() {
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const validPassword = password.length >= 8;
   const phoneDigits = phone.replace(/\D/g, "");
+  // Phone is optional at signup to reduce friction; users can add it later.
   const validPhone = phone.trim().length === 0 || (phoneDigits.length >= 7 && phoneDigits.length <= 15 && /^\+?[\d\s\-()]+$/.test(phone.trim()));
   const validName = fullName.trim().length >= 2;
 
@@ -243,7 +244,7 @@ function EmailAuthFlow() {
     !loading &&
     validEmail &&
     validPassword &&
-    (mode === "signin" || (validName && validPhone && phone.trim().length > 0));
+    (mode === "signin" || (validName && validPhone));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -255,7 +256,7 @@ function EmailAuthFlow() {
         // Store phone numbers in E.164 format. The country selector supplies
         // the dialling prefix when the user enters a local mobile number.
         const selectedDialCode = GLOBAL_COUNTRIES.find((country) => country.code === countryCode)?.dialCode ?? "+91";
-        const dialCodeDigits = selectedDialCode.replace(/\\D/g, "");
+        const dialCodeDigits = selectedDialCode.replace(/\D/g, "");
         const normalizedPhone = phone.trim().startsWith("+")
           ? `+${phoneDigits}`
           : phoneDigits.startsWith(dialCodeDigits)
@@ -293,8 +294,9 @@ function EmailAuthFlow() {
         // new, not the password on the existing account.
         if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
           setMode("signin");
+          setPassword("");
           setNeedsConfirmation(false);
-          toast.info("An account may already exist for this email. Sign in with your existing password, or use Forgot password to reset it.");
+          toast.info("This email may already have a HumanLink account. Sign in, or choose Forgot password to recover access.");
           return;
         }
 
@@ -310,8 +312,7 @@ function EmailAuthFlow() {
         // A new account without a session is awaiting email confirmation.
         // Never try to sign in with a password just submitted to signup.
         setNeedsConfirmation(true);
-        setMode("signin");
-        toast.success("Account created. Check your email for the confirmation link, then sign in.");
+        toast.success("Your account has been created. Check your inbox for the confirmation link; you can resend it below.");
         return;
       } else {
         const { error } = await supabase.auth.signInWithPassword({
@@ -408,15 +409,14 @@ function EmailAuthFlow() {
               {GLOBAL_COUNTRIES.map((country) => <option key={country.code} value={country.code}>{country.name} ({country.dialCode})</option>)}
             </select>
           </Field>
-          <Field id="phone" label="Mobile number (include country code)" icon={Phone}>
+          <Field id="phone" label="Mobile number (optional)" icon={Phone}>
             <Input
               id="phone"
               type="tel"
               autoComplete="tel"
-              required
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder={GLOBAL_COUNTRIES.find((country) => country.code === countryCode)?.dialCode + " 98765 43210"}
+              placeholder={GLOBAL_COUNTRIES.find((country) => country.code === countryCode)?.dialCode + " 98765 43210 (optional)"}
               className="pl-9 h-11 rounded-xl"
             />
           </Field>
@@ -449,6 +449,13 @@ function EmailAuthFlow() {
             >
               Forgot password?
             </Link>
+          </div>
+        )}
+
+        {needsConfirmation && mode === "signup" && (
+          <div role="status" className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm text-foreground">
+            <p className="font-medium">Your account is created.</p>
+            <p className="mt-1 text-muted-foreground">Open the confirmation email we sent to {email.trim()}. If it doesn't arrive, check spam or resend it below.</p>
           </div>
         )}
 
