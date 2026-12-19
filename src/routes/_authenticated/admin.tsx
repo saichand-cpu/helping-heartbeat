@@ -86,6 +86,7 @@ function AdminDashboard() {
             <Badge className="bg-primary text-primary-foreground hover:bg-primary/90">Owner</Badge>
           </div>
           <p className="text-muted-foreground text-sm">Manage users, content, plans, and payment details.</p>
+          <Link to="/admin-jobs" className="mt-3 inline-flex"><Button size="sm"><Building2 className="mr-2 h-4 w-4" />Job & Talent Control</Button></Link>
         </div>
       </header>
 
