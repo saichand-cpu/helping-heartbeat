@@ -14,7 +14,7 @@ import { PostCard } from "@/components/social/PostCard";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { toast } from "sonner";
 import {
-  Send, Megaphone, Loader2, Wand2, HandHeart, HeartHandshake, Newspaper, ExternalLink, Users, ShieldCheck, Sparkles, Siren,
+  Send, Megaphone, Loader2, Wand2, HandHeart, HeartHandshake, Newspaper, ExternalLink, Users, ShieldCheck, Sparkles, Siren, Store, TrendingUp,
 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { writeCaption } from "@/lib/ai.functions";
@@ -45,6 +45,7 @@ const TABS = [
   { key: "following", label: "Following" },
   { key: "groups", label: "Groups" },
   { key: "help", label: "Help" },
+  { key: "business", label: "Business" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -65,7 +66,7 @@ function FeedPage() {
   // Composer
   const [body, setBody] = useState("");
   const [media, setMedia] = useState<UploadedMedia | null>(null);
-  const [postType, setPostType] = useState<"normal" | "help_request" | "offer_help" | "success_story" | "community_update" | "ngo_announcement" | "emergency">(
+  const [postType, setPostType] = useState<"normal" | "help_request" | "offer_help" | "success_story" | "business_promotion" | "business_success_story" | "community_update" | "ngo_announcement" | "emergency">(
     compose === "offer_help" ? "offer_help" : "normal",
   );
   const [announce, setAnnounce] = useState(false);
@@ -119,6 +120,8 @@ function FeedPage() {
 
       if (tab === "help") {
         q = q.in("post_type", ["help_request", "offer_help", "emergency"]);
+      } else if (tab === "business") {
+        q = q.in("post_type", ["business_promotion", "business_success_story"]);
       } else if (tab === "following" && me) {
         const { data: f } = await supabase.from("follows").select("followed_id").eq("follower_id", me);
         const ids = (f ?? []).map((r) => r.followed_id);
@@ -341,6 +344,7 @@ function FeedPage() {
     if (tab === "following") return { title: "Nothing from people you follow", desc: "Follow helpers and organisations to fill this tab." };
     if (tab === "groups") return { title: "No group posts yet", desc: "Join a community to see what members are sharing." };
     if (tab === "help") return { title: "No help posts yet", desc: "Be the first person in your community to ask for help." };
+    if (tab === "business") return { title: "No business posts yet", desc: "Share your business, products, services or a success story." };
     return { title: "The feed is quiet", desc: "Share an update, a story or a thank you to get things going." };
   }, [tab]);
 
@@ -371,6 +375,8 @@ function FeedPage() {
             { v: "help_request", label: "Ask for help", icon: HandHeart },
             { v: "offer_help", label: "Offer help", icon: HeartHandshake },
             { v: "success_story", label: "Success story", icon: Sparkles },
+            { v: "business_promotion", label: "Promote business", icon: Store },
+            { v: "business_success_story", label: "Business success", icon: TrendingUp },
             { v: "community_update", label: "Community update", icon: Users },
             { v: "ngo_announcement", label: "NGO news", icon: Megaphone },
             { v: "emergency", label: "Emergency", icon: Siren },

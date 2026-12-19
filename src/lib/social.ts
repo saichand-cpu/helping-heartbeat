@@ -8,6 +8,8 @@ export type PostType =
   | "help_request"
   | "offer_help"
   | "success_story"
+  | "business_promotion"
+  | "business_success_story"
   | "photo"
   | "video"
   | "ngo_announcement"
@@ -21,6 +23,8 @@ export const POST_TYPES: { value: PostType; label: string; hint: string }[] = [
   { value: "help_request", label: "Help request", hint: "Ask the community for help" },
   { value: "offer_help", label: "Offer help", hint: "Offer your time or skills" },
   { value: "success_story", label: "Success story", hint: "Celebrate real-world impact" },
+  { value: "business_promotion", label: "Business promotion", hint: "Showcase your products or services" },
+  { value: "business_success_story", label: "Business success story", hint: "Share a business milestone or customer success" },
   { value: "community_update", label: "Community update", hint: "News for your community" },
   { value: "ngo_announcement", label: "NGO announcement", hint: "Official organisation news" },
   { value: "poll", label: "Poll", hint: "Ask a question with options" },
@@ -32,6 +36,8 @@ export const POST_TYPE_META: Record<string, { label: string; tone: string }> = {
   help_request: { label: "Help request", tone: "bg-primary/10 text-primary border-primary/25" },
   offer_help: { label: "Offering help", tone: "bg-emerald-500/10 text-emerald-600 border-emerald-500/25" },
   success_story: { label: "Success story", tone: "bg-amber-500/10 text-amber-600 border-amber-500/25" },
+  business_promotion: { label: "Business promotion", tone: "bg-primary/10 text-primary border-primary/25" },
+  business_success_story: { label: "Business success story", tone: "bg-amber-500/10 text-amber-600 border-amber-500/25" },
   ngo_announcement: { label: "NGO announcement", tone: "bg-emerald-500/10 text-emerald-600 border-emerald-500/25" },
   community_update: { label: "Community update", tone: "bg-sky-500/10 text-sky-600 border-sky-500/25" },
   poll: { label: "Poll", tone: "bg-violet-500/10 text-violet-600 border-violet-500/25" },
