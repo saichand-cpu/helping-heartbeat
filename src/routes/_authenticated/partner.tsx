@@ -33,15 +33,20 @@ function PartnerPage() {
   const [applicationNote, setApplicationNote] = useState("");
   const [payoutNote, setPayoutNote] = useState("");
   const [upiId, setUpiId] = useState("");
-  const [savingUpi, setSavingUpi] = useState(false);\n  const [applicationCode, setApplicationCode] = useState<string | null>(null);
+  const [savingUpi, setSavingUpi] = useState(false);
+  const [applicationCode, setApplicationCode] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await (supabase as any).rpc("get_humanlink_partner_dashboard");
+    const [{ data, error }, { data: codeData }] = await Promise.all([
+      (supabase as any).rpc("get_humanlink_partner_dashboard"),
+      (supabase as any).rpc("get_my_humanlink_partner_code"),
+    ]);
     if (error) toast.error(error.message);
     else {
       setDashboard(data as Dashboard);
       setUpiId((data as Dashboard)?.profile?.payout_upi_id ?? "");
+      setApplicationCode(codeData ?? (data as Dashboard)?.profile?.referral_code ?? null);
     }
     setLoading(false);
   }, []);
