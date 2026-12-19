@@ -146,3 +146,12 @@ grant execute on function private.user_applied_to_job(uuid) to authenticated;
 drop policy if exists "Applicants read jobs they applied to" on public.humanlink_jobs;
 create policy "Applicants read jobs they applied to" on public.humanlink_jobs for select to authenticated
 using (private.user_applied_to_job(id));
+
+drop policy if exists "Recruiters read applicant resume metadata" on public.humanlink_candidate_profiles;
+create policy "Recruiters read applicant resume metadata" on public.humanlink_candidate_profiles for select to authenticated
+using (exists (
+ select 1 from public.humanlink_job_applications a join public.humanlink_jobs j on j.id=a.job_id
+ join public.subscriptions s on s.user_id=j.employer_user_id
+ where a.candidate_user_id=humanlink_candidate_profiles.user_id and j.employer_user_id=auth.uid()
+ and s.tier='recruiter' and s.status='active' and s.expires_at>now()
+));
