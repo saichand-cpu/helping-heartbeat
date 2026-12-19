@@ -38,7 +38,7 @@ type Ad = {
   image_url: string | null;
 };
 
-const PAGE = 8;
+const PAGE = 12;
 
 const TABS = [
   { key: "for_you", label: "For You" },
@@ -52,6 +52,7 @@ function FeedPage() {
   const { compose } = Route.useSearch();
   const { isAdmin } = useIsAdmin();
   const [me, setMe] = useState<string | null>(null);
+  const [viewerProfile, setViewerProfile] = useState<{ profession: string | null; account_type: string | null; org_type: string | null; premium_tier: string | null } | null>(null);
   const [tab, setTab] = useState<TabKey>("for_you");
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [ads, setAds] = useState<Ad[]>([]);
@@ -74,8 +75,24 @@ function FeedPage() {
   const captionFn = useServerFn(writeCaption);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null));
-    supabase.from("advertisements").select("*").eq("active", true).then(({ data }) => setAds((data ?? []) as Ad[]));
+    let alive = true;
+    supabase.auth.getUser().then(async ({ data }) => {
+      const userId = data.user?.id ?? null;
+      if (!alive) return;
+      setMe(userId);
+      if (userId) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("profession, account_type, org_type, premium_tier")
+          .eq("id", userId)
+          .maybeSingle();
+        if (alive) setViewerProfile(profile);
+      }
+    });
+    supabase.from("advertisements").select("*").eq("active", true).then(({ data }) => {
+      if (alive) setAds((data ?? []) as Ad[]);
+    });
+    return () => { alive = false; };
   }, []);
 
   const reset = useCallback(() => {
@@ -96,7 +113,7 @@ function FeedPage() {
           "id, author_id, body, image_url, media, post_type, visibility, location, hashtags, poll, event_at, group_id, is_announcement, resolved, pinned, created_at",
         )
         .order("created_at", { ascending: false })
-        .limit(PAGE);
+        .limit(PAGE * 4);
 
       if (cursorRef.current) q = q.lt("created_at", cursorRef.current);
 
@@ -175,7 +192,23 @@ function FeedPage() {
         liked_by_me: mine.has(r.id),
       })) as FeedPost[];
 
-      setPosts((prev) => [...prev, ...enriched]);
+      const sectorTerms = [viewerProfile?.profession, viewerProfile?.account_type, viewerProfile?.org_type]
+        .filter((value): value is string => Boolean(value && value.trim().length >= 3))
+        .map((value) => value.toLowerCase().trim());
+      const rank = (post: FeedPost) => {
+        const searchable = `${post.body ?? ""} ${(post.hashtags ?? []).join(" ")} ${post.post_type ?? ""}`.toLowerCase();
+        const sectorMatches = sectorTerms.filter((term) => searchable.includes(term)).length;
+        const isEmergency = post.post_type === "emergency";
+        const isPaidAuthor = Boolean(post.author?.premium_tier);
+        const isPriorityAnnouncement = Boolean(post.is_announcement);
+        const freshnessHours = Math.max(0, (Date.now() - new Date(post.created_at).getTime()) / 3_600_000);
+        return (isEmergency ? 10000 : 0)
+          + (isPriorityAnnouncement ? 5000 : 0)
+          + (isPaidAuthor ? 1000 : 0)
+          + sectorMatches * (viewerProfile?.premium_tier ? 240 : 180)
+          + Math.max(0, 72 - freshnessHours);
+      };
+      setPosts((prev) => [...prev, ...enriched].sort((a, b) => rank(b) - rank(a)));
       cursorRef.current = rows[rows.length - 1].created_at;
       if (rows.length < PAGE) setDone(true);
     } catch (e) {
@@ -183,7 +216,7 @@ function FeedPage() {
     } finally {
       setLoading(false);
     }
-  }, [done, me, tab]);
+  }, [done, me, tab, viewerProfile]);
 
   useEffect(() => {
     reset();
