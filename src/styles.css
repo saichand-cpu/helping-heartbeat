@@ -83,11 +83,11 @@
   --brand-foreground: #253247;
 
   --success: #12A89D;
-  --success-foreground: #ffffff;
+  --success-foreground: #103B38;
 
   /* Warm amber for highlights and alerts */
   --warning: #F2B84B;
-  --warning-foreground: #ffffff;
+  --warning-foreground: #253247;
 
   --secondary: #EAF0F7;
   --secondary-foreground: #253247;
