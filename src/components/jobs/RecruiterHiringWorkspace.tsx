@@ -43,6 +43,9 @@ export function RecruiterHiringWorkspace({ userId, hasRecruiterPlan }: { userId:
   const [interviewLocation,setInterviewLocation] = useState("");
   const [resumeRequests,setResumeRequests] = useState<any[]>([]);
   const [resumeMeta,setResumeMeta] = useState<any>(null);
+  const [candidateResume,setCandidateResume] = useState<any>(null);
+  const [candidateRequests,setCandidateRequests] = useState<any[]>([]);
+  const [candidateApplications,setCandidateApplications] = useState<any[]>([]);
   const [resumeFile,setResumeFile] = useState<File|null>(null);
   const [busy,setBusy] = useState(false);
   const [loading,setLoading] = useState(true);
@@ -66,6 +69,8 @@ export function RecruiterHiringWorkspace({ userId, hasRecruiterPlan }: { userId:
   },[userId,hasRecruiterPlan]);
 
   useEffect(()=>{void load();},[load]);
+
+  useEffect(()=>{ if(!userId) return; let alive=true; const run=async()=>{ const [resume,requests,applications]=await Promise.all([db.from("humanlink_candidate_resumes").select("*").eq("candidate_user_id",userId).maybeSingle(),db.from("humanlink_resume_access_requests").select("id,application_id,employer_user_id,status,requested_at").eq("candidate_user_id",userId).order("requested_at",{ascending:false}),db.from("humanlink_job_applications").select("id,status,created_at,job:humanlink_jobs(title,company_name)").eq("candidate_user_id",userId).order("created_at",{ascending:false}).limit(100)]); if(!alive)return; if(resume.error)toast.error(resume.error.message);else setCandidateResume(resume.data); if(requests.error)toast.error(requests.error.message);else setCandidateRequests(requests.data??[]); if(applications.error)toast.error(applications.error.message);else setCandidateApplications(applications.data??[]); }; void run(); return ()=>{alive=false;}; },[userId]);
   const active = useMemo(()=>apps.find(a=>a.id===selected) ?? null,[apps,selected]);
 
   const loadDetail = useCallback(async (applicationId:string) => {
@@ -163,6 +168,8 @@ export function RecruiterHiringWorkspace({ userId, hasRecruiterPlan }: { userId:
     toast.success("Resume uploaded privately. Recruiters must request your permission.");
   };
 
+  const decideCandidateResume = async (requestId:string, decision:"approved"|"declined"|"revoked") => { const {error}=await db.from("humanlink_resume_access_requests").update({status:decision,decided_at:new Date().toISOString()}).eq("id",requestId); if(error)return toast.error(error.message); setCandidateRequests(prev=>prev.map(r=>r.id===requestId?{...r,status:decision}:r)); toast.success("Resume permission updated"); };
+
   const decideResume = async (decision:"approved"|"declined"|"revoked") => {
     const request = resumeRequests[0];
     if(!request) return;
@@ -172,13 +179,15 @@ export function RecruiterHiringWorkspace({ userId, hasRecruiterPlan }: { userId:
     await loadDetail(request.application_id);
   };
 
-  if(!hasRecruiterPlan) return <section className="rounded-3xl border bg-card p-7 text-center">
+  const candidateTools = <section className="rounded-2xl border bg-card p-5 space-y-4"><div><h2 className="text-lg font-bold">Your candidate documents & permissions</h2><p className="text-xs text-muted-foreground">Your resume stays private until you approve an employer request.</p></div><div className="flex flex-wrap items-center gap-3"><input type="file" accept=".pdf,.doc,.docx" onChange={e=>setResumeFile(e.target.files?.[0] ?? null)} className="max-w-full text-sm"/><Button size="sm" disabled={!resumeFile||busy} onClick={()=>void uploadResume()}>Upload private resume</Button>{candidateResume&&<Badge variant="secondary">Resume on file: {candidateResume.file_name}</Badge>}</div><div className="space-y-2">{candidateRequests.map(r=><div key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"><div><p className="text-sm font-semibold">Resume access request</p><p className="text-xs text-muted-foreground">Application {r.application_id.slice(0,8)} · {new Date(r.requested_at).toLocaleDateString()}</p><Badge variant="secondary">{r.status}</Badge></div>{r.status==="requested"&&<div className="flex gap-2"><Button size="sm" onClick={()=>void decideCandidateResume(r.id,"approved")}>Approve</Button><Button size="sm" variant="outline" onClick={()=>void decideCandidateResume(r.id,"declined")}>Decline</Button></div>}{r.status==="approved"&&<Button size="sm" variant="outline" onClick={()=>void decideCandidateResume(r.id,"revoked")}>Revoke access</Button>}</div>)}{!candidateRequests.length&&<p className="text-xs text-muted-foreground">No employers have requested resume access.</p>}</div><div><h3 className="mb-2 text-sm font-semibold">Your job applications</h3>{candidateApplications.map(a=><div key={a.id} className="flex items-center justify-between rounded-lg bg-muted p-3 text-sm"><span>{a.job?.title ?? "Job"} · {a.job?.company_name ?? ""}</span><Badge variant="secondary">{stageLabels[a.status]??a.status}</Badge></div>)}</div></section>;
+
+  if(!hasRecruiterPlan) return <div className="space-y-4">{candidateTools}<section className="rounded-3xl border bg-card p-7 text-center">
     <ShieldCheck className="mx-auto h-9 w-9 text-primary"/><h2 className="mt-3 text-xl font-bold">Recruiter hiring workspace</h2>
     <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">An active HumanLink Talent Search subscription is required to manage applications, contact applicants, schedule interviews and request resumes.</p>
     <Badge className="mt-3">₹3,000 / month</Badge>
-  </section>;
+  </section></div>;
 
-  return <section className="space-y-5">
+  return <section className="space-y-5">{candidateTools}
     <div className="grid gap-3 sm:grid-cols-4">
       {[["New",apps.filter(a=>a.status==="submitted").length],["Shortlisted",apps.filter(a=>a.status==="shortlisted").length],["Interviews",apps.filter(a=>a.status==="interview").length],["Hired",apps.filter(a=>a.status==="hired").length]].map(([label,value])=>
         <div key={String(label)} className="rounded-2xl border bg-card p-4"><div className="text-xs text-muted-foreground">{label}</div><div className="text-2xl font-bold">{value}</div></div>)}
