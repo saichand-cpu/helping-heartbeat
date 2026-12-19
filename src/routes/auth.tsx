@@ -255,7 +255,7 @@ function EmailAuthFlow() {
         // Store phone numbers in E.164 format. The country selector supplies
         // the dialling prefix when the user enters a local mobile number.
         const selectedDialCode = GLOBAL_COUNTRIES.find((country) => country.code === countryCode)?.dialCode ?? "+91";
-        const dialCodeDigits = selectedDialCode.replace(/\\D/g, "");
+        const dialCodeDigits = selectedDialCode.replace(/\D/g, "");
         const normalizedPhone = phone.trim().startsWith("+")
           ? `+${phoneDigits}`
           : phoneDigits.startsWith(dialCodeDigits)
