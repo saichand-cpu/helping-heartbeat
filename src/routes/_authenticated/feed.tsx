@@ -14,7 +14,7 @@ import { PostCard } from "@/components/social/PostCard";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { toast } from "sonner";
 import {
-  Send, Megaphone, Loader2, Wand2, HandHeart, HeartHandshake, Newspaper, ExternalLink, Users, ShieldCheck,
+  Send, Megaphone, Loader2, Wand2, HandHeart, HeartHandshake, Newspaper, ExternalLink, Users, ShieldCheck, Sparkles, Siren,
 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { writeCaption } from "@/lib/ai.functions";
@@ -65,7 +65,7 @@ function FeedPage() {
   // Composer
   const [body, setBody] = useState("");
   const [media, setMedia] = useState<UploadedMedia | null>(null);
-  const [postType, setPostType] = useState<"normal" | "help_request" | "offer_help">(
+  const [postType, setPostType] = useState<"normal" | "help_request" | "offer_help" | "success_story" | "community_update" | "ngo_announcement" | "emergency">(
     compose === "offer_help" ? "offer_help" : "normal",
   );
   const [announce, setAnnounce] = useState(false);
@@ -210,7 +210,7 @@ function FeedPage() {
       };
       setPosts((prev) => [...prev, ...enriched].sort((a, b) => rank(b) - rank(a)));
       cursorRef.current = rows[rows.length - 1].created_at;
-      if (rows.length < PAGE) setDone(true);
+      if (rows.length < PAGE * 4) setDone(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load the feed");
     } finally {
@@ -367,9 +367,13 @@ function FeedPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           {([
-            { v: "normal", label: "Post", icon: Newspaper },
+            { v: "normal", label: "Update", icon: Newspaper },
             { v: "help_request", label: "Ask for help", icon: HandHeart },
             { v: "offer_help", label: "Offer help", icon: HeartHandshake },
+            { v: "success_story", label: "Success story", icon: Sparkles },
+            { v: "community_update", label: "Community update", icon: Users },
+            { v: "ngo_announcement", label: "NGO news", icon: Megaphone },
+            { v: "emergency", label: "Emergency", icon: Siren },
           ] as const).map((o) => (
             <button
               key={o.v}
@@ -407,10 +411,13 @@ function FeedPage() {
               Write with HUMI
             </Button>
           </div>
-          <Button onClick={createPost} disabled={!body.trim() || posting} size="sm">
+          <div className="flex items-center gap-2">
+            <Link to="/create-post" className="text-xs font-medium text-primary hover:underline">Advanced post tools</Link>
+            <Button onClick={createPost} disabled={!body.trim() || posting} size="sm">
             {posting ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Send className="mr-1 h-3.5 w-3.5" />}
-            Post
-          </Button>
+              Post
+            </Button>
+          </div>
         </div>
       </div>
 
