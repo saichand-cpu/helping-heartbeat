@@ -4,7 +4,7 @@ import { humanLinkLabel, normalizeHumanLinkLanguage, type HumanLinkLanguage } fr
 import { Logo } from "@/components/site/Logo";
 import { Button } from "@/components/ui/button";
 import {
-  LayoutDashboard, HeartHandshake, MessageCircle, User as UserIcon, LogOut, Moon, Sun, Plus, Shield, Newspaper, Trophy, Sparkles, BarChart3, Crown, Search, MoreHorizontal, Users, Compass, Handshake, Globe2,
+  LayoutDashboard, HeartHandshake, MessageCircle, User as UserIcon, LogOut, Moon, Sun, Plus, Shield, Newspaper, Trophy, Sparkles, BarChart3, Crown, Search, MoreHorizontal, Users, Compass, Handshake, Globe2, BriefcaseBusiness,
 } from "lucide-react";
 import { useTheme } from "@/hooks/use-theme";
 import { useEffect, useState } from "react";
@@ -55,6 +55,7 @@ const communityNav = [
   { to: "/leaderboard" as const, label: "Impact", icon: Trophy },
   { to: "/profile" as const, label: "My profile", icon: UserIcon },
   { to: "/partner" as const, label: "Earn with HumanLink", icon: Handshake },
+  { to: "/jobs" as const, label: "Jobs & Talent", icon: BriefcaseBusiness },
 ];
 
 function AuthedLayout() {

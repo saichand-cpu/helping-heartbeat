@@ -12,7 +12,7 @@ import { openRazorpay, loadRazorpay, type RazorpayResponse } from "@/lib/razorpa
 import { createRazorpaySubscription, verifyRazorpaySubscription, cancelRazorpaySubscription } from "@/lib/razorpay.functions";
 import { SESSION_EXPIRED_MESSAGE, endExpiredSession, isAuthError } from "@/lib/supabase-session";
 
-export type TierKey = "plus" | "creator" | "volunteer" | "professional" | "pro" | "ngo" | "business" | "business_growth" | "business_pro" | "healthcare" | "education" | "csr";
+export type TierKey = "plus" | "creator" | "volunteer" | "professional" | "pro" | "ngo" | "business" | "business_growth" | "business_pro" | "healthcare" | "education" | "csr" | "recruiter";
 
 type PlanCard = {
   key: TierKey;
@@ -38,6 +38,7 @@ const CARDS: PlanCard[] = [
   { key: "healthcare", title: "Healthcare Partner", price: 699, planName: "HumanLink Healthcare Partner", tagline: "For hospitals & clinics", perks: ["Verified organization", "Community campaigns", "Outreach analytics"], icon: Stethoscope, accent: "blue" },
   { key: "education", title: "Education Partner", price: 299, planName: "HumanLink Education Partner", tagline: "For schools & colleges", perks: ["Student volunteering", "Community campaigns", "Impact insights"], icon: GraduationCap, accent: "blue" },
   { key: "csr", title: "CSR Partner", price: 1499, planName: "HumanLink CSR Partner", tagline: "For corporate CSR programs", perks: ["CSR campaigns", "Employee volunteering", "Impact dashboard"], icon: Building2, accent: "gold" },
+  { key: "recruiter", title: "Talent Search", price: 3000, planName: "HumanLink Talent Search", tagline: "For employers, HR teams and recruiters", perks: ["Search candidates who opt in", "Publish and manage job openings", "Review applications", "Skills, experience and location filters"], icon: BriefcaseBusiness, accent: "blue" },
 ];
 
 export function RazorpayCheckoutModal({ open, onOpenChange, defaultTier = "plus", onSuccess }: { open: boolean; onOpenChange: (v: boolean) => void; defaultTier?: TierKey; onSuccess?: () => void }) {
@@ -48,7 +49,7 @@ export function RazorpayCheckoutModal({ open, onOpenChange, defaultTier = "plus"
   const cancelPendingSubscription = useServerFn(cancelRazorpaySubscription);
   const [selected, setSelected] = useState<TierKey>(defaultTier);
   const [planIds, setPlanIds] = useState<Record<TierKey, string | null>>({
-    plus: null, creator: null, volunteer: null, professional: null, pro: null, ngo: null, business: null, business_growth: null, business_pro: null, healthcare: null, education: null, csr: null,
+    plus: null, creator: null, volunteer: null, professional: null, pro: null, ngo: null, business: null, business_growth: null, business_pro: null, healthcare: null, education: null, csr: null, recruiter: null,
   });
   const [loading, setLoading] = useState(false);
   const [stage, setStage] = useState<"pick" | "processing" | "done" | "error">("pick");
@@ -76,6 +77,7 @@ export function RazorpayCheckoutModal({ open, onOpenChange, defaultTier = "plus"
         healthcare: rows.find((r) => r?.name === "HumanLink Healthcare Partner")?.id ?? null,
         education: rows.find((r) => r?.name === "HumanLink Education Partner")?.id ?? null,
         csr: rows.find((r) => r?.name === "HumanLink CSR Partner")?.id ?? null,
+        recruiter: rows.find((r) => r?.name === "HumanLink Talent Search")?.id ?? null,
       });
     })();
   }, [open, defaultTier]);
