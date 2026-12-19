@@ -102,6 +102,11 @@ export function PostCard({
               </Link>
             )}
             {identity.premium_tier && <VerifiedBadge tier={identity.premium_tier} className="h-4 w-4" />}
+            {identity.premium_tier && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                <Sparkles className="h-3 w-3" /> Priority reach
+              </span>
+            )}
             {post.author?.karma_points ? (
               <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-amber-600 bg-amber-500/10 border border-amber-500/20 rounded px-1.5 py-0.5">
                 <Sparkles className="h-2.5 w-2.5" /> {post.author.karma_points}
