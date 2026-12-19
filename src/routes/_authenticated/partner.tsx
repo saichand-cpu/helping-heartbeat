@@ -34,14 +34,19 @@ function PartnerPage() {
   const [payoutNote, setPayoutNote] = useState("");
   const [upiId, setUpiId] = useState("");
   const [savingUpi, setSavingUpi] = useState(false);
+  const [applicationCode, setApplicationCode] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await (supabase as any).rpc("get_humanlink_partner_dashboard");
+    const [{ data, error }, { data: codeData }] = await Promise.all([
+      (supabase as any).rpc("get_humanlink_partner_dashboard"),
+      (supabase as any).rpc("get_my_humanlink_partner_code"),
+    ]);
     if (error) toast.error(error.message);
     else {
       setDashboard(data as Dashboard);
       setUpiId((data as Dashboard)?.profile?.payout_upi_id ?? "");
+      setApplicationCode(codeData ?? (data as Dashboard)?.profile?.referral_code ?? null);
     }
     setLoading(false);
   }, []);
@@ -53,7 +58,7 @@ function PartnerPage() {
     const { error } = await (supabase as any).rpc("register_humanlink_partner", { _application_note: applicationNote.trim() || null });
     setBusy(false);
     if (error) { toast.error(error.message); return; }
-    toast.success("Partner application submitted. Your referral link will unlock after approval.");
+    toast.success("Application submitted. Your unique partner code is now reserved; referral tracking activates after approval.");
     await load();
   };
 
@@ -183,7 +188,7 @@ function PartnerPage() {
               {payouts.length ? <div className="space-y-2">{payouts.map((p) => <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"><div><p className="font-medium">{money(p.amount_paise)}</p><p className="text-xs text-muted-foreground">{new Date(p.requested_at).toLocaleDateString("en-IN")} {p.payout_reference ? `· Ref: ${p.payout_reference}` : ""}</p>{p.admin_note && <p className="text-xs text-muted-foreground">{p.admin_note}</p>}</div><Badge variant={p.status === "paid" ? "default" : "secondary"}>{p.status}</Badge></div>)}</div> : <p className="text-sm text-muted-foreground">No payout requests yet.</p>}
             </section>
           </>
-        ) : dashboard.profile?.status === "pending" ? <div className="rounded-3xl border bg-amber-500/10 p-8 text-center"><Loader2 className="mx-auto h-8 w-8 text-amber-600" /><h2 className="mt-3 text-xl font-semibold">Your application is under review</h2><p className="mt-2 text-sm text-muted-foreground">We will enable your unique referral link after the partner team approves your application.</p></div>
+        ) : dashboard.profile?.status === "pending" ? <div className="rounded-3xl border bg-amber-500/10 p-8 text-center"><Loader2 className="mx-auto h-8 w-8 text-amber-600" /><h2 className="mt-3 text-xl font-semibold">Your application is under review</h2><p className="mt-2 text-sm text-muted-foreground">Your unique code is reserved now. You can share your code with the HumanLink team for application follow-up, but referral tracking and commission attribution activate only after approval.</p>{applicationCode && <div className="mx-auto mt-5 max-w-sm rounded-2xl border bg-card p-4"><p className="text-xs uppercase tracking-wider text-muted-foreground">Your unique partner code</p><p className="mt-2 font-mono text-2xl font-bold tracking-widest">{applicationCode}</p><Button variant="outline" size="sm" className="mt-3" onClick={() => { void navigator.clipboard.writeText(applicationCode).then(() => toast.success("Partner code copied")).catch(() => toast.error("Could not copy code")); }}>Copy code</Button></div>}</div>
           : <div className="rounded-3xl border bg-muted/40 p-8 text-center"><h2 className="text-xl font-semibold">{statusLabel(dashboard.profile?.status ?? "pending")}</h2><p className="mt-2 text-sm text-muted-foreground">Contact HumanLink support if you believe this status is incorrect.</p></div>}
       </>
     )}
