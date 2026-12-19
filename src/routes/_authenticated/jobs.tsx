@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BriefcaseBusiness, Building2, Search, Users, MapPin, GraduationCap, BadgeCheck, LockKeyhole, Plus, RefreshCw } from "lucide-react";
+import { BriefcaseBusiness, Building2, Search, Users, MapPin, GraduationCap, BadgeCheck, LockKeyhole, Plus, RefreshCw, CalendarDays, MessageSquare, Send, FileUp, Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +36,11 @@ function JobsTalentPage() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [applications, setApplications] = useState<any[]>([]);
+  const [messages, setMessages] = useState<any[]>([]);
+  const [interviews, setInterviews] = useState<any[]>([]);
+  const [resumePath, setResumePath] = useState("");
+  const [messageDrafts, setMessageDrafts] = useState<Record<string,string>>({});
+  const [interviewDrafts, setInterviewDrafts] = useState<Record<string,string>>({});
   const [tab, setTab] = useState<"jobs" | "candidates" | "my-profile" | "my-jobs">("jobs");
   const [search, setSearch] = useState("");
   const [locationFilter, setLocationFilter] = useState("");
@@ -56,12 +61,14 @@ function JobsTalentPage() {
     setUserId(uid);
     if (!uid) { setLoading(false); return; }
 
-    const [plan, profile, jobRows, appRows] = await Promise.all([
+    const [plan, profile, jobRows, appRows, messageRows, interviewRows] = await Promise.all([
       db.from("subscriptions").select("id").eq("user_id", uid).eq("tier", "recruiter")
         .eq("status", "active").gt("expires_at", new Date().toISOString()).limit(1),
       db.from("humanlink_candidate_profiles").select("*").eq("user_id", uid).maybeSingle(),
       db.from("humanlink_jobs").select("*").order("created_at", { ascending: false }).limit(100),
       db.from("humanlink_job_applications").select("id, job_id, candidate_user_id, status, cover_note, created_at").order("created_at", { ascending: false }).limit(100),
+      db.from("humanlink_messages").select("*").order("created_at", { ascending: true }).limit(300),
+      db.from("humanlink_interviews").select("*").order("scheduled_at", { ascending: true }).limit(100),
     ]);
     setHasRecruiterPlan(Boolean(plan.data?.length));
     if (profile.data) { setResumePath(profile.data.resume_path ?? ""); setCandidateProfile({
