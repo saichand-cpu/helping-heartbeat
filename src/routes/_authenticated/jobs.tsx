@@ -64,14 +64,16 @@ function JobsTalentPage() {
       db.from("humanlink_job_applications").select("id, job_id, candidate_user_id, status, cover_note, created_at").order("created_at", { ascending: false }).limit(100),
     ]);
     setHasRecruiterPlan(Boolean(plan.data?.length));
-    if (profile.data) setCandidateProfile({
+    if (profile.data) { setResumePath(profile.data.resume_path ?? ""); setCandidateProfile({
       headline: profile.data.headline ?? "", profession: profile.data.profession ?? "",
       experience_years: String(profile.data.experience_years ?? 0), education: profile.data.education ?? "",
       skills: (profile.data.skills ?? []).join(", "), location: profile.data.location ?? "",
       employment_preference: profile.data.employment_preference ?? "any", discoverable: Boolean(profile.data.discoverable),
-    });
+    }); }
     setJobs((jobRows.data ?? []) as Job[]);
     setApplications(appRows.data ?? []);
+    setMessages(messageRows.data ?? []);
+    setInterviews(interviewRows.data ?? []);
     setLoading(false);
   }, []);
 
