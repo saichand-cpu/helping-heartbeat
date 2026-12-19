@@ -117,11 +117,11 @@
   --sidebar-accent: #EAF0F7;
   --sidebar-accent-foreground: #253247;
   --sidebar-border: #DCE5EF;
-  --sidebar-ring: #0f766e;
+  --sidebar-ring: #173B70;
 
   --gradient-hero: radial-gradient(at 15% 10%, rgb(23 59 112 / 0.12) 0px, transparent 55%),
     radial-gradient(at 85% 5%, rgb(18 168 157 / 0.10) 0px, transparent 55%),
-    radial-gradient(at 50% 100%, rgb(229 154 85 / 0.08) 0px, transparent 60%);
+    radial-gradient(at 50% 100%, rgb(242 184 75 / 0.08) 0px, transparent 60%);
   --gradient-brand: linear-gradient(135deg, #173B70 0%, #12A89D 72%, #F2B84B 100%);
   --gradient-soft: linear-gradient(180deg, #ffffff 0%, #F1F5FA 100%);
 
@@ -147,10 +147,10 @@
   --brand-foreground: #253247;
 
   --success: #12A89D;
-  --success-foreground: #ffffff;
+  --success-foreground: #103B38;
 
   --warning: #F2B84B;
-  --warning-foreground: #ffffff;
+  --warning-foreground: #253247;
 
   --secondary: #243B57;
   --secondary-foreground: #F4F7FB;
@@ -173,12 +173,12 @@
   --sidebar-accent: #243B57;
   --sidebar-accent-foreground: #F4F7FB;
   --sidebar-border: rgb(255 255 255 / 0.08);
-  --sidebar-ring: #2dd4bf;
+  --sidebar-ring: #12A89D;
 
   --gradient-hero: radial-gradient(at 15% 10%, rgb(18 168 157 / 0.18) 0px, transparent 55%),
     radial-gradient(at 85% 5%, rgb(79 127 192 / 0.14) 0px, transparent 55%),
-    radial-gradient(at 50% 100%, rgb(229 154 85 / 0.10) 0px, transparent 60%);
-  --gradient-soft: linear-gradient(180deg, #101d2a 0%, #172a38 100%);
+    radial-gradient(at 50% 100%, rgb(242 184 75 / 0.10) 0px, transparent 60%);
+  --gradient-soft: linear-gradient(180deg, #101D30 0%, #172A42 100%);
 
   --shadow-glow: 0 8px 24px -8px rgb(18 168 157 / 0.32);
   --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px -4px rgb(0 0 0 / 0.4);
