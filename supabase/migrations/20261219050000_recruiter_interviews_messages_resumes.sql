@@ -135,12 +135,12 @@ for each row execute function private.guard_humanlink_recruiter_collaboration();
 -- Private helper avoids an RLS policy cycle between jobs and applications.
 create or replace function private.user_applied_to_job(p_job_id uuid)
 returns boolean language sql stable security definer
-set search_path=pg_catalog,public as $
+set search_path=pg_catalog,public as $fn$
  select auth.uid() is not null and exists(
   select 1 from public.humanlink_job_applications a
   where a.job_id=p_job_id and a.candidate_user_id=auth.uid()
  );
-$;
+$fn$;
 revoke all on function private.user_applied_to_job(uuid) from public,anon;
 grant execute on function private.user_applied_to_job(uuid) to authenticated;
 drop policy if exists "Applicants read jobs they applied to" on public.humanlink_jobs;
